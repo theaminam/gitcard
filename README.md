@@ -1,162 +1,260 @@
-<p align="center">
-  <img src="./assets/favicon.svg" width="72" height="72" alt="GitCard logo">
-</p>
+<div align="center">
 
-<h1 align="center">GitCard</h1>
+<img src="./assets/favicon.svg" width="84" height="84" alt="GitCard terminal developer card logo">
 
-<p align="center">
-  Turn any public GitHub profile into a shareable terminal developer identity card — built with vanilla HTML, CSS, and ES modules.
-</p>
+# GitCard
 
-<p align="center">
-  <a href="./README.fa.md">نسخه فارسی (Persian README)</a> &middot;
-  <strong>Live Demo:</strong> <code>https://YOUR_USERNAME.github.io/gitcard/</code> <em>(replace with your GitHub Pages URL after deploying)</em>
-</p>
+**Turn any public GitHub profile into a shareable terminal developer identity card.**
+
+[![Live Demo](https://img.shields.io/badge/Live_Demo-GitHub_Pages-D13217?style=for-the-badge)](https://theaminam.github.io/gitcard/)
+[![License: MIT](https://img.shields.io/badge/License-MIT-161920?style=for-the-badge)](./LICENSE)
+[![Zero Dependencies](https://img.shields.io/badge/Dependencies-Zero-2A6B37?style=for-the-badge)](#technologies)
+[![Unit Tests](https://img.shields.io/badge/Node_Tests-32_Passing-1F51B5?style=for-the-badge)](#testing)
+
+[Live Demo](https://theaminam.github.io/gitcard/) &nbsp;&middot;&nbsp;
+[Features](#features) &nbsp;&middot;&nbsp;
+[Battle Mode](#battle-mode) &nbsp;&middot;&nbsp;
+[PNG Export](#png-export--sharing) &nbsp;&middot;&nbsp;
+[Score Formula](#score-titles--badges) &nbsp;&middot;&nbsp;
+[Run Locally](#local-development) &nbsp;&middot;&nbsp;
+[نسخه فارسی](./README.fa.md)
+
+<br>
+
+<img src="./assets/screenshot-desktop.png" alt="GitCard desktop interface showing the octocat profile card in Midnight theme" width="900">
+
+</div>
 
 ---
 
-## Screenshots
+## What is GitCard?
 
-### Desktop — Terminal Profile Card (`Midnight` default theme)
+**GitCard** is a fast, privacy-first, open-source web app built with vanilla HTML, CSS, and ES Modules. Enter any public GitHub username, `@handle`, or profile URL and GitCard prints a calm, neofetch-inspired terminal identity card — complete with a live Canvas-sampled **ASCII art avatar**, verified public statistics, primary language breakdown, most popular repository, achievement badges, a deterministic developer title, and a transparent **0–1,000** comparison score.
 
-![GitCard desktop screenshot showing the octocat profile](./assets/screenshot-desktop.png)
-
-### Battle Mode — Side-by-Side Comparison
-
-![GitCard Battle mode comparing octocat and torvalds](./assets/screenshot-battle.png)
-
-### Mobile Layout
-
-<p align="center">
-  <img src="./assets/screenshot-mobile.png" width="360" alt="GitCard mobile layout showing the octocat profile">
-</p>
-
-> **Updating screenshots after deployment:** Replace `./assets/screenshot-desktop.png`, `./assets/screenshot-battle.png`, and `./assets/screenshot-mobile.png` with captures from your live GitHub Pages site if you customize the theme or default example profiles.
+Every number comes strictly from the public GitHub REST API. There is **no backend, no build step, no GitHub token, no login, no cookies, and no tracking**.
 
 ---
 
 ## Features
 
-- **Terminal Neofetch aesthetic:** Calm, high-contrast terminal window card with an in-browser Canvas-sampled ASCII art avatar (with a clean ASCII initials fallback if the avatar cannot load), monospace stat grid, blinking block cursor, and zero clutter.
-- **100% real public GitHub data:** Zero tokens, zero backend, zero login, zero cookies, and zero tracking scripts.
-- **Flexible input parsing:** Accepts `octocat`, `@torvalds`, or full profile URLs like `https://github.com/sindresorhus`, validated against GitHub's exact username rules before any network request.
-- **Battle mode:** Compare two developers side by side across overall score, total stars, followers, public repositories, forks received, and primary language count, with clear row-winner indicators (never color alone) and partial-failure resilience.
-- **Sharp 1080×1350 PNG export:** Rendered directly with the HTML5 Canvas 2D API in your active theme — sharp on every display, complete with text wrapping/truncation, ASCII portrait, stats, languages, badges, and GitCard mark.
-- **Three accessible themes:** **Midnight** (dark charcoal default), **Paper** (clean light paper terminal), and **Aurora** (dark terminal with restrained violet and teal accents). Persisted in `localStorage` and respects `prefers-color-scheme` on first visit, all passing WCAG AA contrast.
-- **Shareable links & recent history:** Syncs `?user=username` and `?battle=user1,user2` cleanly (safe on both domain roots and GitHub Pages repository subpaths), with removable recent search chips and progressive `Copy share link`, `Copy image`, and native `Share` actions.
-- **Rate-limit friendly caching:** Versioned 30-minute `localStorage` cache with a manual `Refresh` action and graceful stale-cache fallback if a refresh hits GitHub's unauthenticated rate limit.
+<table>
+  <tr>
+    <td width="50%" valign="top">
+      <strong>Terminal Neofetch Card</strong><br>
+      Renders a clean terminal window with live avatar-to-ASCII sampling (plus a framed ASCII initials fallback if the avatar fails to load) and a blinking block cursor respecting <code>prefers-reduced-motion</code>.
+    </td>
+    <td width="50%" valign="top">
+      <strong>Smart Input &amp; Stale-Request Guard</strong><br>
+      Accepts <code>octocat</code>, <code>@torvalds</code>, or <code>https://github.com/sindresorhus</code>, validates against GitHub's exact username regex before calling the API, and cancels stale searches with <code>AbortController</code>.
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <strong>Side-by-Side Battle Mode</strong><br>
+      Pit two GitHub developers head-to-head across 6 real metrics with clear winner/tie indicators (never color alone), partial-failure resilience, and shareable <code>?battle=user1,user2</code> links.
+    </td>
+    <td width="50%" valign="top">
+      <strong>Sharp 1080×1350 PNG Export</strong><br>
+      Draws a social-ready PNG directly via the HTML5 Canvas 2D API in your active theme — with automatic text wrapping, truncation, ASCII portrait, and zero DOM-screenshot blur.
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <strong>Three WCAG AA Themes</strong><br>
+      Switch instantly between <strong>Midnight</strong> (default dark charcoal), <strong>Paper</strong> (clean light), and <strong>Aurora</strong> (dark violet &amp; teal). Persisted in <code>localStorage</code> and respects <code>prefers-color-scheme</code>.
+    </td>
+    <td width="50%" valign="top">
+      <strong>Rate-Limit-Aware Caching</strong><br>
+      Caches profiles locally for 30 minutes with manual <strong>Refresh</strong>, removable recent search chips, and graceful stale-cache fallback if a refresh encounters GitHub's hourly rate limit.
+    </td>
+  </tr>
+</table>
+
+---
+
+## Battle Mode
+
+Switch to the **Battle** tab — or open a direct link such as `https://theaminam.github.io/gitcard/?battle=octocat,torvalds` — to compare two developers across overall score, total stars, followers, public repositories, forks received, and distinct primary languages.
+
+- Rejects empty inputs, invalid usernames, and self-battles (`user` vs `user`) inline before making API calls.
+- Fetches both profiles concurrently while reusing the local cache; if one profile fails, the other stays visible with an independent per-slot **Retry** action.
+- Highlights row and overall winners with explicit visual and text markers (`Winner`, `▲ Win`, `Tie`) in a respectful, playful tone.
+
+<p align="center">
+  <img src="./assets/screenshot-battle.png" alt="GitCard Battle Mode comparing octocat and torvalds" width="880">
+</p>
+
+---
+
+## PNG Export & Sharing
+
+Every generated profile includes direct actions right below the card:
+
+- **Download PNG** — renders a crisp `1080 × 1350` PNG on Canvas matching the active theme, including ASCII portrait (or framed initials fallback), 6 core stats, score, featured badges, top repository, primary language bar, and GitCard mark.
+- **Copy share link** — copies the exact subpath-safe `?user=username` or `?battle=user1,user2` URL.
+- **Copy image** &amp; **Share** — progressively enabled via feature detection (`ClipboardItem` and Web Share API) with clean fallbacks and status feedback.
+
+<div align="center">
+<table>
+  <tr>
+    <th align="center">Exported 1080×1350 PNG (<code>torvalds</code>)</th>
+    <th align="center">Responsive Mobile View (<code>octocat</code>)</th>
+  </tr>
+  <tr>
+    <td align="center" valign="top">
+      <img src="./assets/screenshot-export.png" alt="Exported 1080x1350 PNG card for Linus Torvalds" width="380">
+    </td>
+    <td align="center" valign="top">
+      <img src="./assets/screenshot-mobile.png" alt="GitCard mobile layout for octocat" width="260">
+    </td>
+  </tr>
+</table>
+</div>
+
+---
+
+## Themes
+
+GitCard ships with three flat, minimal terminal themes mathematically verified for **WCAG AA** contrast (≥ 4.5:1 on all text and buttons):
+
+| Theme | Aesthetic | Default Behavior |
+| --- | --- | --- |
+| **Midnight** | Deep ink-black `#0F1115`, charcoal terminal `#161920`, vermillion accent, matcha ASCII | Default on dark or unspecified OS preference |
+| **Paper** | Warm off-white `#F5F2EB`, crisp white card, sumi ink text, indigo labels | Auto-selected on first visit when OS prefers light mode |
+| **Aurora** | Dark slate `#10131C` with restrained violet buttons/labels and calm teal ASCII/score | Persisted across visits in `localStorage` |
+
+<div align="center">
+<table>
+  <tr>
+    <th align="center">Paper (Light)</th>
+    <th align="center">Aurora (Violet &amp; Teal)</th>
+  </tr>
+  <tr>
+    <td align="center"><img src="./assets/screenshot-paper.png" alt="GitCard Paper light theme" width="430"></td>
+    <td align="center"><img src="./assets/screenshot-aurora.png" alt="GitCard Aurora dark theme" width="430"></td>
+  </tr>
+</table>
+</div>
+
+---
+
+## Technologies
+
+| Layer | Choice | Why |
+| --- | --- | --- |
+| **UI & Styling** | Vanilla HTML5, CSS3, System Font Stack | Zero bundle overhead, instant startup, reliable PNG Canvas typography |
+| **Architecture** | Native ES Modules (`js/*.js`) | Clean separation of pure logic, API transport, DOM rendering, and Canvas export |
+| **Graphics & Icons** | Canvas 2D API &amp; inline SVG | Sharp 1080×1350 exports and consistent stroke icons with zero third-party libraries |
+| **Data Source** | Public GitHub REST API (`2022-11-28`) | Real public data with zero tokens, zero backend, and zero tracking |
+| **Security** | Strict `<meta>` CSP, `textContent`-only DOM, `https:` URL sanitizer | Prevents XSS and unsafe external redirects |
+| **Testing** | Node.js built-in test runner (`node --test`) | Fast, zero-dependency unit tests for pure logic, API layer, and ASCII generator |
 
 ---
 
 ## How It Works
 
-GitCard calls three public GitHub REST API endpoints directly from the browser using `Accept: application/vnd.github+json` and `X-GitHub-Api-Version: 2022-11-28`:
+1. **Validate locally** — trims input, strips `@` or extracts the username from a `github.com/{username}` URL, and validates against `^[A-Za-z0-9](?:[A-Za-z0-9]|-(?=[A-Za-z0-9])){0,38}$`.
+2. **Fetch public data** — calls three unauthenticated GitHub REST endpoints with `Accept: application/vnd.github+json` and `X-GitHub-Api-Version: 2022-11-28`:
+   - `GET /users/{username}`
+   - `GET /users/{username}/repos?type=owner&per_page=100&sort=updated` *(paginated via `Link` header, capped at 10 pages / 1,000 repos)*
+   - `GET /users/{username}/events/public?per_page=100`
+3. **Resilient transport & cache** — 10-second timeout per request, **1 automatic retry** (500ms backoff) on transient network/timeout/5xx errors, **never** retries 404 or rate limits, and stores results in a versioned 30-minute `localStorage` cache (`gitcard:v1:profile:*`).
+4. **Compute & render** — computes owned non-fork statistics, top repository (stars → forks → latest update), primary language distribution (top 5 + `Other`), local-time activity pattern, score, badges, and developer title; samples the GitHub avatar with CORS into ASCII art.
 
-1. `GET /users/{username}` — profile identity, followers, following, public repository count, public gists, and account creation date.
-2. `GET /users/{username}/repos?type=owner&per_page=100&sort=updated` — paginated via the `Link` header up to **10 pages (1,000 owned public repositories)**.
-3. `GET /users/{username}/events/public?per_page=100` — recent public events used exclusively to estimate local-time activity period and busiest weekday.
+---
 
-Every request has a **10-second timeout** and retries **once** on transient network errors, timeouts, or `5xx` responses. `404` and rate-limit (`403`/`429`) responses are never retried automatically.
+## Score, Titles & Badges
 
-### Score Formula (0 to 1,000)
+### Developer Score (`0` to `1,000`)
 
-The overall score is a transparent, playful comparison metric — **not an official GitHub ranking**. Logarithmic scaling and caps keep very large accounts from flattening everyone else:
+The score is a transparent, playful comparison metric — **not an official GitHub ranking**. Logarithmic scaling and caps keep very large accounts from flattening everyone else:
 
-| Component | Weight | Exact Formula |
+| Component | Max Points | Formula |
 | --- | ---: | --- |
-| **Total stars** *(owned non-fork repos)* | 350 | $\min\left(350,\; 350 \times \frac{\log_{10}(1 + \text{stars})}{\log_{10}(1 + 100{,}000)}\right)$ |
-| **Followers** | 250 | $\min\left(250,\; 250 \times \frac{\log_{10}(1 + \text{followers})}{\log_{10}(1 + 100{,}000)}\right)$ |
-| **Non-fork repositories** | 150 | $\min\left(150,\; 150 \times \frac{\log_{10}(1 + \text{nonForkRepos})}{\log_{10}(1 + 500)}\right)$ |
-| **Forks received** *(owned non-fork repos)* | 150 | $\min\left(150,\; 150 \times \frac{\log_{10}(1 + \text{forks})}{\log_{10}(1 + 50{,}000)}\right)$ |
-| **Language diversity** | 100 | $100 \times \frac{\min(\text{distinctLanguages},\; 10)}{10}$ |
+| **Total stars** *(owned non-fork repos)* | `350` | $\min\left(350,\; 350 \times \frac{\log_{10}(1 + \text{stars})}{\log_{10}(1 + 100{,}000)}\right)$ |
+| **Followers** | `250` | $\min\left(250,\; 250 \times \frac{\log_{10}(1 + \text{followers})}{\log_{10}(1 + 100{,}000)}\right)$ |
+| **Non-fork repositories** | `150` | $\min\left(150,\; 150 \times \frac{\log_{10}(1 + \text{nonForkRepos})}{\log_{10}(1 + 500)}\right)$ |
+| **Forks received** *(owned non-fork repos)* | `150` | $\min\left(150,\; 150 \times \frac{\log_{10}(1 + \text{forks})}{\log_{10}(1 + 50{,}000)}\right)$ |
+| **Language diversity** | `100` | $100 \times \frac{\min(\text{distinctLanguages},\; 10)}{10}$ |
 
-The five components are summed and rounded to the nearest integer (`0`–`1,000`), and the full five-part breakdown is displayed in the **Profile insights** section below the card.
+All five components are summed, rounded to the nearest whole number (`0`–`1,000`), and displayed with an interactive breakdown in **Profile insights**.
 
 ### Deterministic Developer Title Priority
 
-Titles are never randomized. GitCard evaluates rules strictly in this order:
+Evaluated strictly in order — never randomized:
 
 1. **Total stars ≥ 1,000** → `Open-Source Star Collector`
 2. **Followers ≥ 5,000** → `Community Favorite`
 3. **Distinct primary languages ≥ 6** → `Polyglot Explorer`
-4. **Owned non-fork repositories ≥ 100** → `Prolific Builder`
-5. **Activity period + top primary language** → e.g. `Night-Owl JavaScript Builder` or `Early-Bird Python Crafter` (if only language is present: `{Language} Builder/Crafter`; if only activity is present: `{Period} Builder`)
+4. **Owned non-fork repos ≥ 100** → `Prolific Builder`
+5. **Activity period + top primary language** → e.g. `Night-Owl JavaScript Builder` or `Early-Bird Python Crafter`
 6. **Fallback** (no usable activity or language data) → `Rising Builder`
 
-### Achievement Badges & Card Priority
+### Achievement Badges & Activity Rules
 
-Badges are earned strictly when public GitHub stats reach each threshold. Up to **3 featured badges** appear on the compact terminal card (for visual clarity), while all earned badges appear in **Profile insights**, ordered by this exact priority:
+Up to **3 featured badges** appear on the card (all earned badges appear in **Profile insights**), strictly prioritized in this order:
 
-1. **Star Collector** — `≥ 100` total stars on owned non-fork repositories
-2. **Community Favorite** — `≥ 1,000` followers
-3. **Polyglot** — `≥ 5` distinct primary repository languages
-4. **Prolific Builder** — `≥ 50` owned non-fork public repositories
-5. **Veteran** — account age `≥ 10` full years
-6. **Night Owl** — recent public activity period resolves to `Night Owl`
+| Priority | Badge | Exact Threshold |
+| :---: | --- | --- |
+| 1 | **Star Collector** | `≥ 100` total stars across owned non-fork repositories |
+| 2 | **Community Favorite** | `≥ 1,000` followers |
+| 3 | **Polyglot** | `≥ 5` distinct primary repository languages |
+| 4 | **Prolific Builder** | `≥ 50` owned non-fork public repositories |
+| 5 | **Veteran** | Account age `≥ 10` full years |
+| 6 | **Night Owl** | Most active period resolves to `Night Owl` |
 
-### Recent Activity Period Rules
-
-Recent public events are converted to the viewer's **local timezone**. At least **10 valid events** are required; otherwise the UI honestly displays *"Not enough recent public activity"*.
-
-- **Night Owl:** `00:00–04:59` and `23:00–23:59`
-- **Early Bird:** `05:00–08:59`
-- **Daytime Builder:** `09:00–16:59`
-- **Evening Builder:** `17:00–22:59`
-
-Ties are broken deterministically in this order: `Night Owl` → `Early Bird` → `Daytime Builder` → `Evening Builder`.
+**Recent Activity Periods** *(converted to the viewer's local time; requires **≥ 10** valid recent public events, otherwise labeled "Not enough recent public activity")*:
+- **Night Owl:** `00:00–04:59` &amp; `23:00–23:59` · **Early Bird:** `05:00–08:59` · **Daytime Builder:** `09:00–16:59` · **Evening Builder:** `17:00–22:59`
+- Ties break deterministically in order: `Night Owl` → `Early Bird` → `Daytime Builder` → `Evening Builder`.
 
 ---
 
-## Honest Data Scope & Limitations
+## GitHub API Limitations
 
-- **Unauthenticated rate limit:** GitHub allows **60 requests per hour per IP** without authentication. GitCard caches profiles locally for 30 minutes and shows the reset time from `X-RateLimit-Reset` whenever the limit is reached.
-- **1,000-repository safety cap:** Accounts with more than 1,000 owned public repositories (such as `sindresorhus`) stop after 10 pages (`1,000` repos). Affected statistics are labeled clearly in both the UI and exported PNG as *"Based on first 1,000 owned public repos"*.
-- **Owned non-fork repositories only:** Total stars, total forks received, top repository, and primary language counts exclude forked repositories. The profile's overall public repository count from `/users/{username}` is displayed separately.
-- **Primary language counts, not lines of code:** The language bar is labeled *"Repositories by primary language"* because GitHub's repository list exposes each repository's primary language, not byte-level code percentages across all repos.
-- **No contribution streak or graph:** The unauthenticated REST API only exposes up to 100 recent public events (roughly 90 days), so GitCard never claims a contribution streak or full contribution history.
-
----
-
-## Product & Engineering Decisions
-
-- **Locked Terminal Neofetch design with WCAG AA themes:** GitCard preserves the flat, restrained Terminal Neofetch aesthetic across **Midnight** (default dark charcoal), **Paper** (clean light), and **Aurora** (dark with restrained violet-to-teal accents), mathematically checked for WCAG AA contrast and paired with recognizable flat GitHub language colors for the segmented language bar.
-- **Zero dependencies, zero build step:** Pure HTML, CSS, and browser-native ES modules keep startup instantaneous and allow zero-config deployment to GitHub Pages.
-- **Subpath-safe relative paths:** Every stylesheet, script, icon, and shareable URL preserves the current path so the app works identically on `https://username.github.io/gitcard/` and custom domains.
-- **Strict Content Security Policy & XSS safety:** All untrusted API text is inserted via `textContent` (never raw HTML injection), external links require `https:` plus `rel="noopener noreferrer"`, and a restrictive `<meta http-equiv="Content-Security-Policy">` allows only local assets, `api.github.com`, and GitHub avatar hosts.
+- **Unauthenticated Rate Limit:** GitHub limits unauthenticated REST API requests to **60 per hour per IP**. GitCard caches profiles locally for 30 minutes and shows the local reset time from `X-RateLimit-Reset` when the limit is hit.
+- **1,000-Repository Pagination Cap:** Accounts with more than 1,000 owned public repositories stop after 10 pages (`1,000` repos). Affected stats are labeled clearly near the statistics, language bar, insights, and PNG export.
+- **Owned Non-Fork Scope:** Stars, forks received, top repository, and primary language counts exclude forked repositories; overall `Public repos` from `/users/{username}` is shown separately.
+- **Primary Languages, Not Bytes of Code:** The language bar counts repositories by their primary language and is labeled *"Repositories by primary language"*.
+- **No Contribution Streak:** Because unauthenticated public events cover at most 100 recent events (~90 days), GitCard never fabricates streaks or contribution graphs.
 
 ---
 
-## Run Locally
+## Local Development
 
-Because ES modules require HTTP rather than `file://`, serve the folder with any static server:
+ES modules require serving over HTTP rather than opening `index.html` via `file://`:
 
 ```bash
+git clone https://github.com/theaminam/gitcard.git
+cd gitcard
 python3 -m http.server 8000
 ```
 
-Then open `http://localhost:8000` in your browser.
+Then open **http://localhost:8000** in your browser.
 
-*(On Windows without Python, you can also run `npx --yes serve .` or any local static file server.)*
+> **Using Node.js instead of Python:** run `npx --yes serve -l 8000 .` and open **http://localhost:8000**.
 
-### Run Unit Tests
+---
 
-GitCard uses the built-in Node.js test runner (Node 18+ recommended, zero packages to install):
+## Testing
+
+Run the full unit test suite with Node.js (Node 18+, zero packages to install):
 
 ```bash
 node --test
 ```
 
+The test suite runs **32 unit tests across 11 suites**, covering username/URL parsing, compact formatting, `https:` sanitization, subpath share URLs, fork exclusion, top-repo tie-breaking, language aggregation with `Other`, activity periods, score formula, badges, developer titles, Battle comparison, API pagination/retry/caching/storage resilience, and ASCII portrait fallbacks.
+
 ---
 
-## Deploy for Free on GitHub Pages
+## Deploying on GitHub Pages
 
-1. Create a new public GitHub repository named **`gitcard`**.
-   - **Suggested description:** `Turn any public GitHub profile into a shareable terminal developer card — vanilla JS, Battle mode, and 1080x1350 PNG export.`
-   - **Suggested topics:** `github-api`, `developer-tools`, `profile-card`, `vanilla-javascript`, `open-source`, `github-pages`, `neofetch`
-2. Push this project to your `main` branch.
-3. Open **Settings → Pages** in your GitHub repository.
-4. Under **Build and deployment**, select **Deploy from a branch**, choose **`main`** and folder **`/ (root)`**, and click **Save**.
-5. Wait ~1 minute for GitHub Pages to publish, then replace the live demo placeholder link at the top of `README.md` and `README.fa.md` with your live URL (`https://YOUR_USERNAME.github.io/gitcard/`).
+GitCard is pre-configured for zero-build GitHub Pages deployment (including `.nojekyll` and subpath-safe relative paths):
+
+1. Open **Settings → Pages** in this repository (`https://github.com/theaminam/gitcard/settings/pages`).
+2. Under **Build and deployment**, set **Source** to **Deploy from a branch**.
+3. Select branch **`main`** and folder **`/ (root)`**, then click **Save**.
+4. Wait ~1 minute and visit **https://theaminam.github.io/gitcard/**.
 
 ---
 
@@ -164,32 +262,36 @@ node --test
 
 ```text
 gitcard/
-├── index.html                 # Semantic HTML shell, CSP, Open Graph/Twitter meta, relative asset paths
-├── package.json               # Declares ESM ("type": "module") for `node --test` (zero dependencies)
+├── .nojekyll                  # Skips Jekyll processing on GitHub Pages
+├── index.html                 # Semantic HTML5 shell, strict CSP, OG/Twitter tags, relative paths
+├── package.json               # Declares ESM ("type": "module") for `node --test` (0 dependencies)
 ├── css/
 │   └── styles.css             # Terminal Neofetch themes (Midnight, Paper, Aurora) & responsive layout
 ├── js/
 │   ├── app.js                 # App state, URL sync, theme persistence, AbortController guards
-│   ├── api.js                 # GitHub REST client, Link pagination, 10s timeout, retry, localStorage cache
-│   ├── ascii.js               # Canvas avatar-to-ASCII sampler and framed ASCII initials fallback
-│   ├── battle.js              # Battle mode UI, partial-failure resilience, accessible 6-row comparison table
-│   ├── card.js                # Terminal card, empty/skeleton/error states, actions, insights below the fold
-│   ├── export.js              # Pure Canvas 2D 1080x1350 PNG card generator with wrapping/truncation
-│   ├── stats.js               # Pure calculations: score, title, badges, languages, activity, battle winner
-│   └── utils.js               # Username/URL parsing, compact numbers, https sanitization, language colors
+│   ├── api.js                 # GitHub REST client, Link pagination, 10s timeout, retry, cache safety
+│   ├── ascii.js               # CORS Canvas avatar-to-ASCII sampler & framed ASCII initials fallback
+│   ├── battle.js              # Battle mode arena, partial-failure cards, 6-row comparison table
+│   ├── card.js                # Terminal card, empty/skeleton/error states, actions & insights
+│   ├── export.js              # Canvas 2D 1080×1350 PNG card generator with wrapping/truncation
+│   ├── stats.js               # Pure domain logic: score, title, badges, languages, activity, battle
+│   └── utils.js               # Username/URL parsing, formatting, https sanitizer, language colors
 ├── assets/
-│   ├── favicon.svg            # Hand-authored terminal + developer ID card SVG mark
-│   ├── favicon-32.png         # 32x32 PNG favicon fallback
-│   ├── apple-touch-icon.png   # 180x180 Apple touch icon
-│   ├── og-image.png           # 1280x640 Open Graph / social preview image
-│   ├── screenshot-desktop.png # Desktop screenshot (octocat)
-│   ├── screenshot-battle.png  # Battle mode screenshot (octocat vs torvalds)
-│   └── screenshot-mobile.png  # Mobile screenshot (octocat)
+│   ├── favicon.svg            # Terminal + developer ID card SVG mark
+│   ├── favicon-32.png         # 32×32 PNG favicon fallback
+│   ├── apple-touch-icon.png   # 180×180 Apple touch icon
+│   ├── og-image.png           # 1280×640 Open Graph social preview image
+│   ├── screenshot-desktop.png # Real desktop screenshot (Midnight theme)
+│   ├── screenshot-paper.png   # Real desktop screenshot (Paper light theme)
+│   ├── screenshot-aurora.png  # Real desktop screenshot (Aurora dark theme)
+│   ├── screenshot-battle.png  # Real Battle mode screenshot (octocat vs torvalds)
+│   ├── screenshot-export.png  # Real 1080×1350 exported PNG card (torvalds)
+│   └── screenshot-mobile.png  # Real mobile layout screenshot (octocat)
 ├── tests/
-│   ├── api.test.js            # Unit tests for Link pagination, 10-page cap, headers, retry, cache safety
-│   ├── ascii.test.js          # Unit tests for framed ASCII fallback monogram and dark/light ramps
-│   ├── stats.test.js          # Unit tests for scoring, badges, titles, activity, languages, battle
-│   └── utils.test.js          # Unit tests for username regex, URLs, formatting, sanitization, subpath URLs
+│   ├── api.test.js            # Pagination, headers, retry policy, cache & storage safety tests
+│   ├── ascii.test.js          # Fallback ASCII monogram & dark/light luminance ramp tests
+│   ├── stats.test.js          # Score, title, badges, languages, activity & battle tests
+│   └── utils.test.js          # Username regex, URL parsing, formatting & subpath URL tests
 ├── README.md                  # English documentation
 ├── README.fa.md               # Persian documentation
 ├── LICENSE                    # MIT License
@@ -198,19 +300,8 @@ gitcard/
 
 ---
 
-## Contributing
-
-Contributions, bug reports, and theme or accessibility improvements are welcome:
-
-1. Fork the repository and create a topic branch (`git checkout -b fix/my-improvement`).
-2. Keep the project dependency-free (vanilla HTML, CSS, and ES modules) and preserve WCAG AA contrast in all themes.
-3. Add or update unit tests in `tests/` and verify everything passes with `node --test`.
-4. Open a pull request explaining what changed and why.
-
----
-
 ## License & Disclaimer
 
-Released under the [MIT License](./LICENSE) — Copyright © 2026 GitCard contributors.
+Licensed under the [MIT License](./LICENSE) — Copyright © 2026 Amin.
 
 GitCard is an independent open-source project and is **not affiliated with, endorsed by, or sponsored by GitHub, Inc.**
