@@ -381,25 +381,35 @@ export function renderProfileCard(
   // Exact six card statistics
   const statGrid = el('dl', 'stat-grid term-line term-line-2');
   const statItems = [
-    ['Followers', profile.stats.followers],
-    ['Following', profile.stats.following],
-    ['Public repos', profile.stats.publicRepos],
-    ['Total stars', profile.stats.totalStars],
-    ['Forks received', profile.stats.totalForks],
-    ['Public gists', profile.stats.publicGists],
+    ['Followers', profile.stats.followers, 'GitHub followers'],
+    ['Following', profile.stats.following, 'GitHub accounts followed'],
+    ['Public repos', profile.stats.publicRepos, 'All public repositories on profile'],
+    ['Total stars', profile.stats.totalStars, 'Owned non-fork repositories only'],
+    ['Forks received', profile.stats.totalForks, 'Owned non-fork repositories only'],
+    ['Public gists', profile.stats.publicGists, 'Public gists on profile'],
   ];
 
-  for (const [label, value] of statItems) {
+  for (const [label, value, scopeHint] of statItems) {
     const item = el('div', 'stat-item');
     const dt = el('dt', 'stat-label', label);
     const dd = el('dd', 'stat-value', formatCompactNumber(value));
     const exact = formatExactNumber(value);
-    dd.title = `${label}: ${exact}`;
+    dd.title = `${label}: ${exact} (${scopeHint})`;
     dd.setAttribute('aria-label', `${label}: ${exact}`);
     item.append(dt, dd);
     statGrid.appendChild(item);
   }
   infoCol.appendChild(statGrid);
+
+  if (profile.meta?.reposCapped) {
+    infoCol.appendChild(
+      el(
+        'p',
+        'stats-sample-note term-line term-line-2',
+        '* Stars, forks received, top repo, and languages are based on the first 1,000 owned public repositories returned by the API.',
+      ),
+    );
+  }
 
   // Vermillion Score line
   const scoreRow = el('div', 'score-line term-line term-line-3');
@@ -511,7 +521,7 @@ export function renderProfileCard(
   const prompt = el('span', 'terminal-prompt');
   prompt.append(
     el('span', 'prompt-dollar', '$'),
-    el('span', '', `gitcard ${profile.login}`),
+    el('span', 'terminal-prompt-cmd', `gitcard ${profile.login}`),
     el('span', 'cursor-block'),
   );
 

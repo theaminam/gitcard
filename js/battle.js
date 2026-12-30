@@ -167,7 +167,7 @@ function renderCompactBattleCard(profile, portrait, { isLightTheme, statusLabel,
   return card;
 }
 
-function renderFailedBattleSlot(username, errorInfo, onRetrySlot) {
+function renderFailedBattleSlot(username, errorInfo, onRetrySlot, slotKey) {
   const card = el('article', 'terminal-card battle-card terminal-error');
   card.setAttribute('role', 'alert');
   card.appendChild(createTerminalTopBar(`${username || 'error'}@github`));
@@ -184,8 +184,12 @@ function renderFailedBattleSlot(username, errorInfo, onRetrySlot) {
   if (typeof onRetrySlot === 'function') {
     const btn = el('button', 'btn btn-secondary btn-sm');
     btn.type = 'button';
+    btn.dataset.retrySlot = slotKey;
     btn.append(createIcon('refresh'), el('span', '', `Retry @${username}`));
-    btn.addEventListener('click', onRetrySlot);
+    btn.addEventListener('click', () => {
+      btn.disabled = true;
+      onRetrySlot(btn);
+    });
     body.appendChild(btn);
   }
 
@@ -261,7 +265,7 @@ export function renderBattleOutcome(
               : null
           : 'Loaded',
       })
-    : renderFailedBattleSlot(slotA.username, slotA.error, onRetryA);
+    : renderFailedBattleSlot(slotA.username, slotA.error, onRetryA, 'a');
 
   const vsCircle = el('div', 'vs-circle', 'VS');
   vsCircle.setAttribute('aria-hidden', 'true');
@@ -279,7 +283,7 @@ export function renderBattleOutcome(
               : null
           : 'Loaded',
       })
-    : renderFailedBattleSlot(slotB.username, slotB.error, onRetryB);
+    : renderFailedBattleSlot(slotB.username, slotB.error, onRetryB, 'b');
 
   arena.append(cardA, vsCircle, cardB);
   container.appendChild(arena);

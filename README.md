@@ -17,7 +17,7 @@
 
 ## Screenshots
 
-### Desktop — Terminal Profile Card (`Sumi` default theme)
+### Desktop — Terminal Profile Card (`Midnight` default theme)
 
 ![GitCard desktop screenshot showing the octocat profile](./assets/screenshot-desktop.png)
 
@@ -42,7 +42,7 @@
 - **Flexible input parsing:** Accepts `octocat`, `@torvalds`, or full profile URLs like `https://github.com/sindresorhus`, validated against GitHub's exact username rules before any network request.
 - **Battle mode:** Compare two developers side by side across overall score, total stars, followers, public repositories, forks received, and primary language count, with clear row-winner indicators (never color alone) and partial-failure resilience.
 - **Sharp 1080×1350 PNG export:** Rendered directly with the HTML5 Canvas 2D API in your active theme — sharp on every display, complete with text wrapping/truncation, ASCII portrait, stats, languages, badges, and GitCard mark.
-- **Three accessible themes:** **Sumi** (deep ink-black default), **Tokyo** (editor-inspired blue and green dark terminal), and **Washi** (warm light paper terminal). Persisted in `localStorage` and respects `prefers-color-scheme` on first visit.
+- **Three accessible themes:** **Midnight** (dark charcoal default), **Paper** (clean light paper terminal), and **Aurora** (dark terminal with restrained violet and teal accents). Persisted in `localStorage` and respects `prefers-color-scheme` on first visit, all passing WCAG AA contrast.
 - **Shareable links & recent history:** Syncs `?user=username` and `?battle=user1,user2` cleanly (safe on both domain roots and GitHub Pages repository subpaths), with removable recent search chips and progressive `Copy share link`, `Copy image`, and native `Share` actions.
 - **Rate-limit friendly caching:** Versioned 30-minute `localStorage` cache with a manual `Refresh` action and graceful stale-cache fallback if a refresh hits GitHub's unauthenticated rate limit.
 
@@ -119,7 +119,7 @@ Ties are broken deterministically in this order: `Night Owl` → `Early Bird` �
 
 ## Product & Engineering Decisions
 
-- **Locked Terminal Neofetch design with accessible flat themes:** GitCard uses three flat, zero-gradient terminal themes (**Sumi**, **Tokyo**, and **Washi**) calibrated mathematically for WCAG AA contrast across text, labels, buttons, and ASCII portraits, paired with recognizable flat GitHub language colors for the segmented language bar.
+- **Locked Terminal Neofetch design with WCAG AA themes:** GitCard preserves the flat, restrained Terminal Neofetch aesthetic across **Midnight** (default dark charcoal), **Paper** (clean light), and **Aurora** (dark with restrained violet-to-teal accents), mathematically checked for WCAG AA contrast and paired with recognizable flat GitHub language colors for the segmented language bar.
 - **Zero dependencies, zero build step:** Pure HTML, CSS, and browser-native ES modules keep startup instantaneous and allow zero-config deployment to GitHub Pages.
 - **Subpath-safe relative paths:** Every stylesheet, script, icon, and shareable URL preserves the current path so the app works identically on `https://username.github.io/gitcard/` and custom domains.
 - **Strict Content Security Policy & XSS safety:** All untrusted API text is inserted via `textContent` (never raw HTML injection), external links require `https:` plus `rel="noopener noreferrer"`, and a restrictive `<meta http-equiv="Content-Security-Policy">` allows only local assets, `api.github.com`, and GitHub avatar hosts.
@@ -167,7 +167,7 @@ gitcard/
 ├── index.html                 # Semantic HTML shell, CSP, Open Graph/Twitter meta, relative asset paths
 ├── package.json               # Declares ESM ("type": "module") for `node --test` (zero dependencies)
 ├── css/
-│   └── styles.css             # Terminal Neofetch themes (Sumi, Tokyo, Washi) & responsive layout
+│   └── styles.css             # Terminal Neofetch themes (Midnight, Paper, Aurora) & responsive layout
 ├── js/
 │   ├── app.js                 # App state, URL sync, theme persistence, AbortController guards
 │   ├── api.js                 # GitHub REST client, Link pagination, 10s timeout, retry, localStorage cache
@@ -186,6 +186,8 @@ gitcard/
 │   ├── screenshot-battle.png  # Battle mode screenshot (octocat vs torvalds)
 │   └── screenshot-mobile.png  # Mobile screenshot (octocat)
 ├── tests/
+│   ├── api.test.js            # Unit tests for Link pagination, 10-page cap, headers, retry, cache safety
+│   ├── ascii.test.js          # Unit tests for framed ASCII fallback monogram and dark/light ramps
 │   ├── stats.test.js          # Unit tests for scoring, badges, titles, activity, languages, battle
 │   └── utils.test.js          # Unit tests for username regex, URLs, formatting, sanitization, subpath URLs
 ├── README.md                  # English documentation

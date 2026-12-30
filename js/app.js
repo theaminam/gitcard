@@ -1,7 +1,7 @@
 /**
  * GitCard application controller:
  * - State management, URL synchronization (?user= and ?battle=), and history navigation
- * - Theme persistence (Sumi, Tokyo, Washi) with prefers-color-scheme on first visit
+ * - Theme persistence (Midnight, Paper, Aurora) with prefers-color-scheme on first visit
  * - Stale-response protection using AbortController + request sequence tokens
  * - Profile lookup, recent searches, Battle mode, PNG export, clipboard, and native share
  */
@@ -40,16 +40,16 @@ import {
 } from './utils.js';
 
 const THEME_META_COLORS = Object.freeze({
-  sumi: '#0F1115',
-  tokyo: '#13141C',
-  washi: '#F5F2EB',
+  midnight: '#0F1115',
+  paper: '#F5F2EB',
+  aurora: '#10131C',
 });
 
 /* ---------- Application State ---------- */
 
 const state = {
   mode: 'profile', // 'profile' | 'battle'
-  theme: 'sumi',
+  theme: 'midnight',
   profile: null,
   portrait: null,
   profileInFlightUser: null,
@@ -64,6 +64,8 @@ const state = {
     controller: null,
     seq: 0,
     inFlightKey: null,
+    retryControllers: { a: null, b: null },
+    retrySeq: { a: 0, b: 0 },
   },
 };
 
@@ -213,32 +215,35 @@ function detectInitialTheme() {
   if (saved) return saved;
   if (typeof window !== 'undefined' && window.matchMedia) {
     if (window.matchMedia('(prefers-color-scheme: light)').matches) {
-      return 'washi';
+      return 'paper';
     }
   }
-  return 'sumi';
+  return 'midnight';
 }
 
 function applyTheme(theme, { persist = false } = {}) {
-  state.theme = theme;
-  document.documentElement.dataset.theme = theme;
+  const safeTheme = Object.prototype.hasOwnProperty.call(THEME_META_COLORS, theme)
+    ? theme
+    : 'midnight';
+  state.theme = safeTheme;
+  document.documentElement.dataset.theme = safeTheme;
 
-  if (dom.themeColorMeta && THEME_META_COLORS[theme]) {
-    dom.themeColorMeta.setAttribute('content', THEME_META_COLORS[theme]);
+  if (dom.themeColorMeta && THEME_META_COLORS[safeTheme]) {
+    dom.themeColorMeta.setAttribute('content', THEME_META_COLORS[safeTheme]);
   }
 
   for (const btn of dom.themeButtons) {
-    const active = btn.dataset.themeChoice === theme;
+    const active = btn.dataset.themeChoice === safeTheme;
     btn.setAttribute('aria-pressed', active ? 'true' : 'false');
     btn.classList.toggle('is-active', active);
   }
 
   if (persist) {
-    saveTheme(theme);
+    saveTheme(safeTheme);
   }
 
   // Re-render ASCII contrast immediately on active views without re-fetching data
-  const isLightTheme = theme === 'washi';
+  const isLightTheme = safeTheme === 'paper';
   if (state.profile && state.portrait) {
     renderProfileCard(dom.cardStage, state.profile, state.portrait, {
       isLightTheme,
@@ -480,6 +485,7 @@ async function loadProfile(username, { bypassCache = false, pushHistory = false 
   state.profileInFlightUser = normalized;
 
   clearActionFeedback();
+  dom.generateBtn.setAttribute('aria-busy', 'true');
   dom.cardActions.hidden = true;
   dom.insightsSection.hidden = true;
   dom.heroArg.textContent = username;
@@ -511,7 +517,7 @@ async function loadProfile(username, { bypassCache = false, pushHistory = false 
     syncUrl({ mode: 'profile', user: profile.login }, { push: pushHistory });
 
     renderProfileCard(dom.cardStage, profile, portrait, {
-      isLightTheme: state.theme === 'washi',
+      isLightTheme: state.theme === 'paper',
       animate: true,
       onRefresh: () => loadProfile(profile.login, { bypassCache: true }),
     });
@@ -548,6 +554,7 @@ async function loadProfile(username, { bypassCache = false, pushHistory = false 
   } finally {
     if (seq === state.profileSeq) {
       state.profileInFlightUser = null;
+      dom.generateBtn.removeAttribute('aria-busy');
     }
   }
 }
@@ -574,7 +581,7 @@ function renderCurrentBattle() {
     slotA: state.battle.slotA,
     slotB: state.battle.slotB,
     comparison: state.battle.comparison,
-    isLightTheme: state.theme === 'washi',
+    isLightTheme: state.theme === 'paper',
     onRetryA: () => retryBattleSlot('a'),
     onRetryB: () => retryBattleSlot('b'),
     onCopyLink: handleCopyBattleLink,
@@ -617,18 +624,36 @@ async function retryBattleSlot(which) {
   const slot = which === 'a' ? state.battle.slotA : state.battle.slotB;
   if (!slot || !slot.username) return;
 
-  const seq = state.battle.seq + 1;
-  state.battle.seq = seq;
+  // Cancel any prior retry on this same slot only (do not cancel the sibling slot)
+  if (state.battle.retryControllers[which]) {
+    state.battle.retryControllers[which].abort();
+  }
+
+  const battleEpoch = state.battle.seq;
+  const slotSeq = state.battle.retrySeq[which] + 1;
+  state.battle.retrySeq[which] = slotSeq;
   const controller = new AbortController();
-  state.battle.controller = controller;
+  state.battle.retryControllers[which] = controller;
 
   announce(`Retrying @${slot.username}...`);
-  const updated = await fetchBattleSlot(slot.username, {
-    bypassCache: true,
-    signal: controller.signal,
-  });
+  let updated;
+  try {
+    updated = await fetchBattleSlot(slot.username, {
+      bypassCache: true,
+      signal: controller.signal,
+    });
+  } catch (err) {
+    if (err?.code === 'ABORTED' || controller.signal.aborted) return;
+    updated = { ok: false, username: slot.username, error: describeApiError(err, slot.username) };
+  }
 
-  if (seq !== state.battle.seq || controller.signal.aborted) return;
+  if (
+    battleEpoch !== state.battle.seq ||
+    slotSeq !== state.battle.retrySeq[which] ||
+    controller.signal.aborted
+  ) {
+    return;
+  }
 
   if (which === 'a') state.battle.slotA = updated;
   else state.battle.slotB = updated;
@@ -653,6 +678,8 @@ async function startBattle(userA, userB, { bypassCache = false, pushHistory = fa
   if (state.battle.controller) {
     state.battle.controller.abort();
   }
+  if (state.battle.retryControllers.a) state.battle.retryControllers.a.abort();
+  if (state.battle.retryControllers.b) state.battle.retryControllers.b.abort();
 
   const controller = new AbortController();
   const seq = state.battle.seq + 1;
@@ -838,6 +865,27 @@ function bindEvents() {
     }
 
     startBattle(parsedA.username, parsedB.username, { pushHistory: true });
+  });
+
+  // Clear battle validation errors immediately as the user edits either input
+  dom.battleUserA.addEventListener('input', () => {
+    if (!dom.battleErrorA.hidden || !dom.battleFormError.hidden) {
+      dom.battleErrorA.textContent = '';
+      dom.battleErrorA.hidden = true;
+      dom.battleUserA.removeAttribute('aria-invalid');
+      dom.battleFormError.textContent = '';
+      dom.battleFormError.hidden = true;
+    }
+  });
+
+  dom.battleUserB.addEventListener('input', () => {
+    if (!dom.battleErrorB.hidden || !dom.battleFormError.hidden) {
+      dom.battleErrorB.textContent = '';
+      dom.battleErrorB.hidden = true;
+      dom.battleUserB.removeAttribute('aria-invalid');
+      dom.battleFormError.textContent = '';
+      dom.battleFormError.hidden = true;
+    }
   });
 
   // Battle example matchup chips

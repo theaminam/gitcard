@@ -20,7 +20,12 @@ const CACHE_PREFIX = 'gitcard:v1:profile:';
 const RECENT_KEY = 'gitcard:v1:recent';
 const THEME_KEY = 'gitcard:v1:theme';
 const MAX_RECENT_SEARCHES = 6;
-const VALID_THEMES = new Set(['sumi', 'tokyo', 'washi']);
+const VALID_THEMES = new Set(['midnight', 'paper', 'aurora']);
+const LEGACY_THEME_MAP = Object.freeze({
+  sumi: 'midnight',
+  washi: 'paper',
+  tokyo: 'aurora',
+});
 
 export class GitHubApiError extends Error {
   /**
@@ -114,8 +119,13 @@ export function getSavedTheme() {
   const storage = getStorage();
   if (!storage) return null;
   try {
-    const val = storage.getItem(THEME_KEY);
-    return val && VALID_THEMES.has(val) ? val : null;
+    const raw = storage.getItem(THEME_KEY);
+    if (!raw) return null;
+    if (VALID_THEMES.has(raw)) return raw;
+    if (Object.prototype.hasOwnProperty.call(LEGACY_THEME_MAP, raw)) {
+      return LEGACY_THEME_MAP[raw];
+    }
+    return null;
   } catch {
     return null;
   }
@@ -175,9 +185,39 @@ function profileCacheKey(username) {
   return `${CACHE_PREFIX}${String(username).trim().toLowerCase()}`;
 }
 
+function isValidCachedProfileShape(profile) {
+  return Boolean(
+    profile &&
+      typeof profile === 'object' &&
+      typeof profile.login === 'string' &&
+      profile.login.length > 0 &&
+      profile.stats &&
+      typeof profile.stats === 'object' &&
+      profile.score &&
+      typeof profile.score.total === 'number' &&
+      Array.isArray(profile.score.breakdown) &&
+      profile.languages &&
+      Array.isArray(profile.languages.breakdown) &&
+      profile.badges &&
+      Array.isArray(profile.badges.all) &&
+      Array.isArray(profile.badges.featured) &&
+      profile.activity &&
+      typeof profile.activity === 'object',
+  );
+}
+
 export function readCachedProfile(username, { allowExpired = false } = {}) {
-  const entry = safeReadJson(profileCacheKey(username));
-  if (!entry || typeof entry !== 'object' || !entry.profile || !entry.savedAt) {
+  const key = profileCacheKey(username);
+  const entry = safeReadJson(key);
+  if (!entry || typeof entry !== 'object' || !entry.savedAt || !isValidCachedProfileShape(entry.profile)) {
+    if (entry !== null) {
+      const storage = getStorage();
+      try {
+        storage?.removeItem(key);
+      } catch {
+        // Ignore storage errors
+      }
+    }
     return null;
   }
   const age = Date.now() - Number(entry.savedAt);
@@ -211,7 +251,7 @@ function writeCachedProfile(username, profile) {
 function sleep(ms, signal) {
   return new Promise((resolve, reject) => {
     if (signal?.aborted) {
-      reject(new DOMException('Aborted', 'AbortError'));
+      reject(new GitHubApiError('Request cancelled.', { code: 'ABORTED' }));
       return;
     }
     const timer = setTimeout(() => {
@@ -220,13 +260,13 @@ function sleep(ms, signal) {
     }, ms);
     function onAbort() {
       clearTimeout(timer);
-      reject(new DOMException('Aborted', 'AbortError'));
+      reject(new GitHubApiError('Request cancelled.', { code: 'ABORTED' }));
     }
     signal?.addEventListener('abort', onAbort, { once: true });
   });
 }
 
-function parseNextLink(linkHeader) {
+export function parseNextLink(linkHeader) {
   if (!linkHeader || typeof linkHeader !== 'string') return null;
   const parts = linkHeader.split(',');
   for (const part of parts) {
@@ -391,8 +431,9 @@ async function fetchOwnedPublicRepos(username, publicReposCount, signal) {
     }
   }
 
-  // If GitHub still indicates another page after our 10-page / 1,000-repo safety cap
-  const reposCapped = Boolean(nextUrl);
+  // If GitHub indicates another page (or user has more owned repos than our 1,000-repo safety cap)
+  const reposCapped =
+    Boolean(nextUrl) || (pagesFetched >= MAX_REPO_PAGES && publicReposCount > allRepos.length);
   return { repos: allRepos, reposCapped };
 }
 

@@ -1,7 +1,7 @@
 /* ==========================================================================
    GitCard — Locked Terminal Neofetch Visual Identity
-   Flat colors only, generous negative space, one vermillion accent,
-   system font stacks, WCAG AA contrast across Sumi, Tokyo, and Washi themes.
+   Flat colors only, generous negative space, one primary accent,
+   system font stacks, WCAG AA contrast across Midnight, Paper, and Aurora themes.
    ========================================================================== */
 
 :root {
@@ -25,7 +25,7 @@
   --narrow-width: 840px;
   --transition-fast: 140ms ease;
 
-  /* Default Theme: Sumi (deep ink-black terminal) */
+  /* Default Theme: Midnight (deep ink-black / dark charcoal terminal) */
   --bg: #0F1115;
   --surface: #161920;
   --surface-alt: #1C2029;
@@ -54,36 +54,39 @@
   --win-text: #98D690;
 }
 
-[data-theme="tokyo"] {
-  --bg: #11131E;
-  --surface: #1A1D2E;
-  --surface-alt: #22263B;
-  --bar-bg: #151826;
-  --border: #363D5E;
-  --divider: #2A304A;
+/* Prevent dark flash on first visit when OS prefers light mode */
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme]) {
+    --bg: #F5F2EB;
+    --surface: #FFFFFF;
+    --surface-alt: #F8F6F0;
+    --bar-bg: #EFECE4;
+    --border: #D5CFC3;
+    --divider: #E5E0D5;
 
-  --text-primary: #E4ECFF;
-  --text-muted: #98A6D4;
-  --label-color: #7DCFFF;
-  --ascii-color: #9ECE6A;
+    --text-primary: #17191E;
+    --text-muted: #525866;
+    --label-color: #1F51B5;
+    --ascii-color: #2A6B37;
 
-  --accent-graphic: #E03A1E;
-  --accent-btn: #D13217;
-  --accent-btn-hover: #B92B13;
-  --accent-btn-text: #FFFFFF;
-  --accent-text: #F76E54;
+    --accent-graphic: #D13217;
+    --accent-btn: #C22D14;
+    --accent-btn-hover: #A4240F;
+    --accent-btn-text: #FFFFFF;
+    --accent-text: #C22D14;
 
-  --gold: #E0AF68;
-  --matcha: #9ECE6A;
-  --card-shadow: 0 14px 36px rgba(5, 7, 15, 0.42);
-  --skeleton-base: #23273D;
-  --skeleton-hi: #303654;
-  --win-bg: #1D2D2B;
-  --win-border: #3E7254;
-  --win-text: #9ECE6A;
+    --gold: #8A5600;
+    --matcha: #2A6B37;
+    --card-shadow: 0 12px 30px rgba(23, 25, 30, 0.08);
+    --skeleton-base: #ECE8DF;
+    --skeleton-hi: #E1DCD1;
+    --win-bg: #EAF3EC;
+    --win-border: #9CC2A4;
+    --win-text: #1F592B;
+  }
 }
 
-[data-theme="washi"] {
+[data-theme="paper"] {
   --bg: #F5F2EB;
   --surface: #FFFFFF;
   --surface-alt: #F8F6F0;
@@ -102,7 +105,7 @@
   --accent-btn-text: #FFFFFF;
   --accent-text: #C22D14;
 
-  --gold: #9E6700;
+  --gold: #8A5600;
   --matcha: #2A6B37;
   --card-shadow: 0 12px 30px rgba(23, 25, 30, 0.08);
   --skeleton-base: #ECE8DF;
@@ -110,6 +113,36 @@
   --win-bg: #EAF3EC;
   --win-border: #9CC2A4;
   --win-text: #1F592B;
+}
+
+/* Aurora: calm dark terminal with restrained violet and teal accents (WCAG AA) */
+[data-theme="aurora"] {
+  --bg: #10131C;
+  --surface: #161924;
+  --surface-alt: #1D2231;
+  --bar-bg: #131620;
+  --border: #2E364D;
+  --divider: #252C40;
+
+  --text-primary: #EDF2FA;
+  --text-muted: #A0ACC6;
+  --label-color: #C4A7FA;
+  --ascii-color: #5ED4C8;
+
+  --accent-graphic: #5ED4C8;
+  --accent-btn: #6341BD;
+  --accent-btn-hover: #5335A4;
+  --accent-btn-text: #FFFFFF;
+  --accent-text: #5ED4C8;
+
+  --gold: #E6B86A;
+  --matcha: #5ED4C8;
+  --card-shadow: 0 14px 36px rgba(4, 7, 16, 0.42);
+  --skeleton-base: #212638;
+  --skeleton-hi: #2D344C;
+  --win-bg: #172C2D;
+  --win-border: #2F7B78;
+  --win-text: #6CE0D4;
 }
 
 /* ---------- Base & Reset ---------- */
@@ -360,6 +393,8 @@ input {
 .hero-arg {
   color: var(--text-muted);
   font-weight: 500;
+  overflow-wrap: anywhere;
+  max-width: 100%;
 }
 
 .hero-subtitle {
@@ -527,6 +562,7 @@ input {
 .recent-chip {
   display: inline-flex;
   align-items: center;
+  max-width: 100%;
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
   background-color: var(--surface);
@@ -534,12 +570,17 @@ input {
 }
 
 .recent-chip-select {
+  min-width: 0;
+  max-width: 210px;
   min-height: 44px;
   padding: 6px var(--space-3);
   border: 0;
   background: transparent;
   font-family: var(--font-mono);
   font-size: 0.8125rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
   cursor: pointer;
 }
 
@@ -620,9 +661,9 @@ input {
 
 .terminal-bar {
   display: grid;
-  grid-template-columns: 1fr auto 1fr;
+  grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
-  gap: var(--space-2);
+  gap: var(--space-3);
   padding: var(--space-3) var(--space-4);
   background-color: var(--bar-bg);
   border-bottom: 1px solid var(--divider);
@@ -756,6 +797,10 @@ input {
   font-family: var(--font-mono);
   font-size: 0.875rem;
   color: var(--text-muted);
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .profile-title {
@@ -819,6 +864,13 @@ input {
   color: var(--text-primary);
 }
 
+.stats-sample-note {
+  margin: calc(-1 * var(--space-2)) 0 0;
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  color: var(--text-muted);
+}
+
 /* Vermillion Score Row */
 
 .score-line {
@@ -871,6 +923,8 @@ input {
   gap: var(--space-3);
   min-width: 0;
   max-width: 100%;
+  flex: 1 1 180px;
+  justify-content: flex-end;
 }
 
 .top-repo-link,
@@ -882,7 +936,8 @@ input {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  max-width: 240px;
+  min-width: 0;
+  max-width: 100%;
 }
 
 .repo-star-chip {
@@ -1024,6 +1079,15 @@ input {
   align-items: center;
   gap: 0.65ch;
   color: var(--text-primary);
+  min-width: 0;
+  max-width: 100%;
+}
+
+.terminal-prompt-cmd {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .cursor-block {

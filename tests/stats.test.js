@@ -305,6 +305,28 @@ describe('badges and developer titles', () => {
     );
     assert.equal(
       determineDeveloperTitle({
+        totalStars: 10,
+        followers: 20,
+        languageCount: 1,
+        nonForkRepoCount: 3,
+        topLanguage: 'TypeScript',
+        activity: { hasEnoughData: false, period: null },
+      }),
+      'TypeScript Builder',
+    );
+    assert.equal(
+      determineDeveloperTitle({
+        totalStars: 0,
+        followers: 5,
+        languageCount: 0,
+        nonForkRepoCount: 1,
+        topLanguage: null,
+        activity: { hasEnoughData: true, period: 'Evening Builder' },
+      }),
+      'Evening Builder',
+    );
+    assert.equal(
+      determineDeveloperTitle({
         totalStars: 0,
         followers: 0,
         languageCount: 0,

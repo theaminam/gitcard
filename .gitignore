@@ -14,3 +14,9 @@ desktop.ini
 tmp/
 .tmp/
 node_modules/
+
+# Local secrets and environment files
+.env
+.env.*
+*.pem
+*.key

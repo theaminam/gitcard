@@ -1,6 +1,6 @@
 /**
  * High-resolution 1080x1350 PNG card renderer using the HTML5 Canvas 2D API.
- * Mirrors the locked Terminal Neofetch identity in the active theme (Sumi, Tokyo, or Washi)
+ * Mirrors the locked Terminal Neofetch identity in the active theme (Midnight, Paper, or Aurora)
  * with safe margins, strict text wrapping/truncation, ASCII portrait (with initials fallback),
  * hand-drawn GitCard terminal logo mark, and zero DOM screenshot dependencies.
  */
@@ -15,7 +15,7 @@ const SANS_FONT = 'system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Aria
 const MONO_FONT = '"SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace';
 
 const EXPORT_THEMES = Object.freeze({
-  sumi: {
+  midnight: {
     isLight: false,
     pageBg: '#0F1115',
     surface: '#161920',
@@ -34,26 +34,7 @@ const EXPORT_THEMES = Object.freeze({
     badgeBg: '#202530',
     badgeBorder: '#343C4C',
   },
-  tokyo: {
-    isLight: false,
-    pageBg: '#11131E',
-    surface: '#1A1D2E',
-    surfaceAlt: '#22263B',
-    barBg: '#151826',
-    border: '#363D5E',
-    divider: '#2A304A',
-    text: '#E4ECFF',
-    muted: '#98A6D4',
-    label: '#7DCFFF',
-    ascii: '#9ECE6A',
-    accent: '#F76E54',
-    accentSolid: '#E03A1E',
-    gold: '#E0AF68',
-    matcha: '#9ECE6A',
-    badgeBg: '#23273D',
-    badgeBorder: '#3E466B',
-  },
-  washi: {
+  paper: {
     isLight: true,
     pageBg: '#F5F2EB',
     surface: '#FFFFFF',
@@ -67,11 +48,36 @@ const EXPORT_THEMES = Object.freeze({
     ascii: '#2A6B37',
     accent: '#C22D14',
     accentSolid: '#D13217',
-    gold: '#B37400',
+    gold: '#8A5600',
     matcha: '#2A6B37',
     badgeBg: '#F3EFE6',
     badgeBorder: '#CFC8BA',
   },
+  aurora: {
+    isLight: false,
+    pageBg: '#10131C',
+    surface: '#161924',
+    surfaceAlt: '#1D2231',
+    barBg: '#131620',
+    border: '#2E364D',
+    divider: '#252C40',
+    text: '#EDF2FA',
+    muted: '#A0ACC6',
+    label: '#C4A7FA',
+    ascii: '#5ED4C8',
+    accent: '#5ED4C8',
+    accentSolid: '#6341BD',
+    gold: '#E6B86A',
+    matcha: '#5ED4C8',
+    badgeBg: '#22283B',
+    badgeBorder: '#3B4463',
+  },
+});
+
+const EXPORT_THEME_ALIASES = Object.freeze({
+  sumi: 'midnight',
+  washi: 'paper',
+  tokyo: 'aurora',
 });
 
 /* ---------- Canvas Geometry & Text Helpers ---------- */
@@ -287,8 +293,9 @@ function drawGoldStar(ctx, cx, cy, outerR, color) {
 /**
  * Draw the complete 1080x1350 Terminal Neofetch card onto a canvas element.
  */
-export function drawProfileCardToCanvas(canvas, profile, portrait, themeName = 'sumi') {
-  const theme = EXPORT_THEMES[themeName] || EXPORT_THEMES.sumi;
+export function drawProfileCardToCanvas(canvas, profile, portrait, themeName = 'midnight') {
+  const resolvedThemeKey = EXPORT_THEME_ALIASES[themeName] || themeName;
+  const theme = EXPORT_THEMES[resolvedThemeKey] || EXPORT_THEMES.midnight;
   canvas.width = EXPORT_WIDTH;
   canvas.height = EXPORT_HEIGHT;
 
@@ -560,10 +567,10 @@ export function drawProfileCardToCanvas(canvas, profile, portrait, themeName = '
   ctx.fillText('REPOSITORIES BY PRIMARY LANGUAGE', innerX, langY + 18);
 
   if (profile.meta?.reposCapped) {
-    ctx.font = `500 14px ${MONO_FONT}`;
+    ctx.font = `500 13.5px ${MONO_FONT}`;
     ctx.fillStyle = theme.muted;
     ctx.textAlign = 'right';
-    ctx.fillText('Based on first 1,000 owned public repos', innerX + innerW, langY + 18);
+    ctx.fillText('*Stars, forks, top repo & langs from first 1,000 repos', innerX + innerW, langY + 18);
     ctx.textAlign = 'left';
   }
 
@@ -651,7 +658,7 @@ export function drawProfileCardToCanvas(canvas, profile, portrait, themeName = '
  * Render the active profile card to a crisp 1080x1350 PNG Blob.
  * Ensures the avatar portrait is sampled (or falls back cleanly to ASCII initials).
  */
-export async function exportProfileCardBlob(profile, portrait, themeName = 'sumi') {
+export async function exportProfileCardBlob(profile, portrait, themeName = 'midnight') {
   const resolvedPortrait = portrait || (await generateAsciiPortrait(profile));
   const canvas = document.createElement('canvas');
   drawProfileCardToCanvas(canvas, profile, resolvedPortrait, themeName);
