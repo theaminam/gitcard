@@ -15,7 +15,6 @@ import { getLanguageColor, sanitizeHttpsUrl } from './utils.js';
 
 export const MAX_REPO_PAGES = 10;
 export const REPOS_PER_PAGE = 100;
-export const MAX_REPOS_FETCHED = MAX_REPO_PAGES * REPOS_PER_PAGE;
 export const MIN_ACTIVITY_EVENTS = 10;
 export const MAX_CARD_BADGES = 3;
 

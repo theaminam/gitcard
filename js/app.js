@@ -53,6 +53,7 @@ const state = {
   profile: null,
   portrait: null,
   profileInFlightUser: null,
+  profileInFlightBypass: false,
   profileController: null,
   profileSeq: 0,
 
@@ -334,8 +335,12 @@ function renderRecentChips() {
 
 async function copyTextWithFallback(text) {
   if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
-    await navigator.clipboard.writeText(text);
-    return;
+    try {
+      await navigator.clipboard.writeText(text);
+      return;
+    } catch {
+      // Fall back to legacy selection copy if Clipboard API rejects (e.g. permission/focus)
+    }
   }
   const textarea = document.createElement('textarea');
   textarea.value = text;
@@ -343,7 +348,9 @@ async function copyTextWithFallback(text) {
   textarea.style.position = 'fixed';
   textarea.style.left = '-9999px';
   document.body.appendChild(textarea);
+  textarea.focus({ preventScroll: true });
   textarea.select();
+  textarea.setSelectionRange(0, textarea.value.length);
   const ok = document.execCommand('copy');
   document.body.removeChild(textarea);
   if (!ok) {
@@ -381,15 +388,20 @@ function clearProfileError() {
 }
 
 async function handleDownloadPng() {
-  if (!state.profile) return;
+  const targetProfile = state.profile;
+  const targetPortrait = state.portrait;
+  const targetTheme = state.theme;
+  if (!targetProfile) return;
+
   const btn = document.getElementById('action-download-png');
   if (btn) btn.disabled = true;
   showActionFeedback('Rendering 1080x1350 PNG card...');
 
   try {
-    const blob = await exportProfileCardBlob(state.profile, state.portrait, state.theme);
-    triggerBlobDownload(blob, `gitcard-${state.profile.login.toLowerCase()}.png`);
-    showActionFeedback(`Downloaded gitcard-${state.profile.login.toLowerCase()}.png (1080x1350).`);
+    const blob = await exportProfileCardBlob(targetProfile, targetPortrait, targetTheme);
+    const filename = `gitcard-${targetProfile.login.toLowerCase()}.png`;
+    triggerBlobDownload(blob, filename);
+    showActionFeedback(`Downloaded ${filename} (1080x1350).`);
   } catch (err) {
     showActionFeedback(
       `PNG export failed: ${err?.message || 'unexpected canvas error.'}`,
@@ -401,8 +413,9 @@ async function handleDownloadPng() {
 }
 
 async function handleCopyProfileLink() {
-  if (!state.profile) return;
-  const url = buildShareUrl(window.location.href, { mode: 'profile', user: state.profile.login });
+  const targetProfile = state.profile;
+  if (!targetProfile) return;
+  const url = buildShareUrl(window.location.href, { mode: 'profile', user: targetProfile.login });
   try {
     await copyTextWithFallback(url);
     showActionFeedback('Shareable profile link copied to clipboard.');
@@ -412,13 +425,17 @@ async function handleCopyProfileLink() {
 }
 
 async function handleCopyProfileImage() {
-  if (!state.profile || !supportsCopyImage()) return;
+  const targetProfile = state.profile;
+  const targetPortrait = state.portrait;
+  const targetTheme = state.theme;
+  if (!targetProfile || !supportsCopyImage()) return;
+
   const btn = document.getElementById('action-copy-image');
   if (btn) btn.disabled = true;
   showActionFeedback('Preparing PNG image for clipboard...');
 
   try {
-    const blob = await exportProfileCardBlob(state.profile, state.portrait, state.theme);
+    const blob = await exportProfileCardBlob(targetProfile, targetPortrait, targetTheme);
     await navigator.clipboard.write([new window.ClipboardItem({ 'image/png': blob })]);
     showActionFeedback('Card PNG image copied to clipboard.');
   } catch (err) {
@@ -432,21 +449,25 @@ async function handleCopyProfileImage() {
 }
 
 async function handleNativeShare() {
-  if (!state.profile || !supportsNativeShare()) return;
+  const targetProfile = state.profile;
+  const targetPortrait = state.portrait;
+  const targetTheme = state.theme;
+  if (!targetProfile || !supportsNativeShare()) return;
+
   const shareUrl = buildShareUrl(window.location.href, {
     mode: 'profile',
-    user: state.profile.login,
+    user: targetProfile.login,
   });
   const shareData = {
-    title: `${state.profile.name} (@${state.profile.login}) — GitCard`,
-    text: `${state.profile.name} is a ${state.profile.title} (Score ${state.profile.score.total}/1,000) on GitCard.`,
+    title: `${targetProfile.name} (@${targetProfile.login}) — GitCard`,
+    text: `${targetProfile.name} is a ${targetProfile.title} (Score ${targetProfile.score.total}/1,000) on GitCard.`,
     url: shareUrl,
   };
 
   try {
     if (typeof navigator.canShare === 'function') {
-      const blob = await exportProfileCardBlob(state.profile, state.portrait, state.theme);
-      const file = new File([blob], `gitcard-${state.profile.login.toLowerCase()}.png`, {
+      const blob = await exportProfileCardBlob(targetProfile, targetPortrait, targetTheme);
+      const file = new File([blob], `gitcard-${targetProfile.login.toLowerCase()}.png`, {
         type: 'image/png',
       });
       if (navigator.canShare({ files: [file] })) {
@@ -468,8 +489,8 @@ async function handleNativeShare() {
 async function loadProfile(username, { bypassCache = false, pushHistory = false } = {}) {
   const normalized = username.trim().toLowerCase();
 
-  // Prevent duplicate submission of the exact same in-flight lookup (unless explicitly refreshing)
-  if (state.profileInFlightUser === normalized && !bypassCache) {
+  // Prevent duplicate submission of the exact same in-flight lookup (including rapid double-refresh)
+  if (state.profileInFlightUser === normalized && (state.profileInFlightBypass || !bypassCache)) {
     return;
   }
 
@@ -483,6 +504,7 @@ async function loadProfile(username, { bypassCache = false, pushHistory = false 
   state.profileSeq = seq;
   state.profileController = controller;
   state.profileInFlightUser = normalized;
+  state.profileInFlightBypass = Boolean(bypassCache);
 
   clearActionFeedback();
   dom.generateBtn.setAttribute('aria-busy', 'true');
@@ -554,6 +576,7 @@ async function loadProfile(username, { bypassCache = false, pushHistory = false 
   } finally {
     if (seq === state.profileSeq) {
       state.profileInFlightUser = null;
+      state.profileInFlightBypass = false;
       dom.generateBtn.removeAttribute('aria-busy');
     }
   }
@@ -762,24 +785,39 @@ function bindEvents() {
   });
 
   // Mode tabs (click + Left/Right keyboard arrows per WAI-ARIA tablist)
+  function switchTab(targetMode, { focusTab = false } = {}) {
+    setMode(targetMode, { focusTab });
+    if (targetMode === 'battle') {
+      if (!state.battle.slotA) {
+        renderBattleEmptyState(dom.battleStage);
+      }
+      if (state.battle.slotA?.ok && state.battle.slotB?.ok && state.battle.users) {
+        document.title = `${state.battle.users[0]} vs ${state.battle.users[1]} — GitCard`;
+        syncUrl({ mode: 'battle', users: state.battle.users }, { push: false });
+      } else {
+        document.title = 'Battle — GitCard';
+        syncUrl({ mode: 'profile', user: null }, { push: false });
+      }
+    } else if (state.profile) {
+      document.title = `${state.profile.login} — GitCard`;
+      syncUrl({ mode: 'profile', user: state.profile.login }, { push: false });
+    } else {
+      document.title = 'GitCard — Terminal Developer Profile Cards for GitHub';
+      syncUrl({ mode: 'profile', user: null }, { push: false });
+    }
+  }
+
   const tabs = [dom.tabProfile, dom.tabBattle];
   for (const tab of tabs) {
     tab.addEventListener('click', () => {
-      const targetMode = tab.dataset.mode;
-      setMode(targetMode);
-      if (targetMode === 'battle' && !state.battle.slotA) {
-        renderBattleEmptyState(dom.battleStage);
-      }
+      switchTab(tab.dataset.mode);
     });
 
     tab.addEventListener('keydown', (event) => {
       if (event.key === 'ArrowRight' || event.key === 'ArrowLeft') {
         event.preventDefault();
         const nextMode = tab === dom.tabProfile ? 'battle' : 'profile';
-        setMode(nextMode, { focusTab: true });
-        if (nextMode === 'battle' && !state.battle.slotA) {
-          renderBattleEmptyState(dom.battleStage);
-        }
+        switchTab(nextMode, { focusTab: true });
       }
     });
   }
@@ -911,6 +949,8 @@ function applyInitialRouteFromUrl() {
   const route = parseQueryState(window.location.search);
 
   if (route.mode === 'battle') {
+    if (state.profileController) state.profileController.abort();
+    state.profileSeq += 1;
     setMode('battle');
     const [rawA, rawB] = route.battleUsers;
     dom.battleUserA.value = rawA;
@@ -926,6 +966,7 @@ function applyInitialRouteFromUrl() {
     ) {
       startBattle(parsedA.username, parsedB.username, { pushHistory: false });
     } else {
+      document.title = 'Battle — GitCard';
       renderBattleEmptyState(dom.battleStage);
       if (rawA || rawB) {
         dom.battleFormError.textContent =
@@ -936,6 +977,11 @@ function applyInitialRouteFromUrl() {
     return;
   }
 
+  if (state.battle.controller) state.battle.controller.abort();
+  if (state.battle.retryControllers.a) state.battle.retryControllers.a.abort();
+  if (state.battle.retryControllers.b) state.battle.retryControllers.b.abort();
+  state.battle.seq += 1;
+
   setMode('profile');
   if (route.user) {
     dom.usernameInput.value = route.user;
@@ -944,16 +990,22 @@ function applyInitialRouteFromUrl() {
     if (parsed.ok) {
       loadProfile(parsed.username, { pushHistory: false });
     } else {
+      document.title = 'GitCard — Terminal Developer Profile Cards for GitHub';
       renderEmptyState(dom.cardStage);
       showProfileError(parsed.error);
     }
   } else {
+    if (state.profileController) state.profileController.abort();
+    state.profileSeq += 1;
     state.profile = null;
     state.portrait = null;
+    clearProfileError();
+    clearActionFeedback();
     dom.usernameInput.value = '';
     dom.heroArg.textContent = 'username';
     dom.cardActions.hidden = true;
     dom.insightsSection.hidden = true;
+    document.title = 'GitCard — Terminal Developer Profile Cards for GitHub';
     renderEmptyState(dom.cardStage);
   }
 }

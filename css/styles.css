@@ -1839,7 +1839,7 @@ input {
 
 /* ---------- Responsive Breakpoints (320px -> Desktop) ---------- */
 
-@media (max-width: 860px) {
+@media (max-width: 920px) {
   .battle-arena {
     grid-template-columns: minmax(0, 1fr);
   }

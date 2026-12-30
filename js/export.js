@@ -586,13 +586,16 @@ export function drawProfileCardToCanvas(canvas, profile, portrait, themeName = '
     let segX = innerX;
     for (let i = 0; i < breakdown.length; i += 1) {
       const item = breakdown[i];
+      const remaining = Math.max(0, innerX + innerW - segX);
       const segW =
         i === breakdown.length - 1
-          ? innerX + innerW - segX
-          : Math.max(8, Math.round((item.percentage / 100) * innerW));
-      ctx.fillStyle = item.color;
-      ctx.fillRect(segX, barY, segW, barH);
-      segX += segW;
+          ? remaining
+          : Math.min(remaining, Math.max(8, Math.round((item.percentage / 100) * innerW)));
+      if (segW > 0) {
+        ctx.fillStyle = item.color;
+        ctx.fillRect(segX, barY, segW, barH);
+        segX += segW;
+      }
     }
     ctx.restore();
 

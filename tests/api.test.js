@@ -251,6 +251,19 @@ describe('GitHub API client, pagination, retries, and cache safety', () => {
     assert.equal(quotaOk.login, 'quotadev');
   });
 
+  it('aborts cleanly with GitHubApiError ABORTED during retry backoff', async () => {
+    const controller = new AbortController();
+    globalThis.fetch = async () => {
+      setTimeout(() => controller.abort(), 40);
+      return makeResponse({ message: 'Bad Gateway' }, { status: 502 });
+    };
+
+    await assert.rejects(
+      () => fetchGitHubProfile('abort-during-retry', { signal: controller.signal }),
+      (err) => err instanceof GitHubApiError && err.code === 'ABORTED',
+    );
+  });
+
   it('persists Midnight, Paper, and Aurora themes and migrates legacy saved theme names', () => {
     saveTheme('aurora');
     assert.equal(getSavedTheme(), 'aurora');

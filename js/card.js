@@ -302,11 +302,19 @@ export function renderProfileCard(
   const card = el('article', animate ? 'terminal-card is-revealing' : 'terminal-card');
   card.dataset.username = profile.login;
 
-  // Clicking the card immediately skips the short reveal animation
+  // Clicking or pressing a key immediately skips the short reveal animation
   if (animate) {
-    const skipReveal = () => card.classList.remove('is-revealing');
+    let revealTimer = null;
+    const skipReveal = () => {
+      if (revealTimer) {
+        clearTimeout(revealTimer);
+        revealTimer = null;
+      }
+      card.classList.remove('is-revealing');
+    };
     card.addEventListener('click', skipReveal, { once: true });
-    setTimeout(skipReveal, 900);
+    card.addEventListener('keydown', skipReveal, { once: true });
+    revealTimer = setTimeout(skipReveal, 900);
   }
 
   // Top bar link to GitHub profile
