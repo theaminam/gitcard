@@ -1,0 +1,921 @@
+/**
+ * GitCard application controller:
+ * - State management, URL synchronization (?user= and ?battle=), and history navigation
+ * - Theme persistence (Sumi, Tokyo, Washi) with prefers-color-scheme on first visit
+ * - Stale-response protection using AbortController + request sequence tokens
+ * - Profile lookup, recent searches, Battle mode, PNG export, clipboard, and native share
+ */
+
+import {
+  GitHubApiError,
+  addRecentSearch,
+  clearRecentSearches,
+  fetchGitHubProfile,
+  getRecentSearches,
+  getSavedTheme,
+  removeRecentSearch,
+  saveTheme,
+} from './api.js';
+import { generateAsciiPortrait } from './ascii.js';
+import {
+  renderBattleEmptyState,
+  renderBattleLoading,
+  renderBattleOutcome,
+} from './battle.js';
+import {
+  renderCardActions,
+  renderEmptyState,
+  renderErrorCard,
+  renderInsightsSection,
+  renderProfileCard,
+  renderSkeletonCard,
+} from './card.js';
+import { exportProfileCardBlob, triggerBlobDownload } from './export.js';
+import { compareProfiles } from './stats.js';
+import {
+  buildShareUrl,
+  formatLocalTime,
+  parseQueryState,
+  parseUsernameInput,
+} from './utils.js';
+
+const THEME_META_COLORS = Object.freeze({
+  sumi: '#0F1115',
+  tokyo: '#13141C',
+  washi: '#F5F2EB',
+});
+
+/* ---------- Application State ---------- */
+
+const state = {
+  mode: 'profile', // 'profile' | 'battle'
+  theme: 'sumi',
+  profile: null,
+  portrait: null,
+  profileInFlightUser: null,
+  profileController: null,
+  profileSeq: 0,
+
+  battle: {
+    slotA: null,
+    slotB: null,
+    comparison: null,
+    users: null,
+    controller: null,
+    seq: 0,
+    inFlightKey: null,
+  },
+};
+
+/* ---------- DOM References ---------- */
+
+const dom = {
+  statusAnnouncer: document.getElementById('status-announcer'),
+  brandLink: document.getElementById('brand-link'),
+  tabProfile: document.getElementById('tab-profile'),
+  tabBattle: document.getElementById('tab-battle'),
+  panelProfile: document.getElementById('panel-profile'),
+  panelBattle: document.getElementById('panel-battle'),
+  themeButtons: Array.from(document.querySelectorAll('[data-theme-choice]')),
+  themeColorMeta: document.querySelector('meta[name="theme-color"]'),
+
+  heroArg: document.getElementById('hero-username-arg'),
+  profileForm: document.getElementById('profile-form'),
+  usernameInput: document.getElementById('username-input'),
+  generateBtn: document.getElementById('generate-btn'),
+  profileInputError: document.getElementById('profile-input-error'),
+  exampleChips: document.getElementById('example-chips'),
+  recentStrip: document.getElementById('recent-strip'),
+  recentChips: document.getElementById('recent-chips'),
+  clearRecentBtn: document.getElementById('clear-recent-btn'),
+  cardStage: document.getElementById('card-stage'),
+  cardActions: document.getElementById('card-actions'),
+  actionFeedback: document.getElementById('action-feedback'),
+  insightsSection: document.getElementById('insights-section'),
+
+  battleForm: document.getElementById('battle-form'),
+  battleUserA: document.getElementById('battle-user-a'),
+  battleUserB: document.getElementById('battle-user-b'),
+  battleErrorA: document.getElementById('battle-error-a'),
+  battleErrorB: document.getElementById('battle-error-b'),
+  battleFormError: document.getElementById('battle-form-error'),
+  battleBtn: document.getElementById('battle-btn'),
+  battleStage: document.getElementById('battle-stage'),
+};
+
+/* ---------- Accessibility & Feedback Helpers ---------- */
+
+function announce(message) {
+  if (!dom.statusAnnouncer) return;
+  dom.statusAnnouncer.textContent = '';
+  requestAnimationFrame(() => {
+    dom.statusAnnouncer.textContent = message;
+  });
+}
+
+let feedbackTimer = null;
+
+function showActionFeedback(message, { isError = false, onRetry = null } = {}) {
+  clearTimeout(feedbackTimer);
+  const el = dom.actionFeedback;
+  el.replaceChildren();
+  el.hidden = false;
+  el.classList.toggle('is-error', isError);
+
+  const text = document.createElement('span');
+  text.textContent = message;
+  el.appendChild(text);
+
+  if (typeof onRetry === 'function') {
+    const retry = document.createElement('button');
+    retry.type = 'button';
+    retry.className = 'text-link-btn feedback-retry';
+    retry.textContent = 'Retry';
+    retry.addEventListener('click', onRetry);
+    el.appendChild(retry);
+  }
+
+  announce(message);
+
+  if (!isError) {
+    feedbackTimer = setTimeout(() => {
+      el.hidden = true;
+    }, 4000);
+  }
+}
+
+function clearActionFeedback() {
+  clearTimeout(feedbackTimer);
+  dom.actionFeedback.hidden = true;
+  dom.actionFeedback.replaceChildren();
+}
+
+function showBattleFeedback(message, { isError = false } = {}) {
+  const el = document.getElementById('battle-feedback');
+  if (!el) return;
+  el.textContent = message;
+  el.classList.toggle('is-error', isError);
+  el.hidden = false;
+  announce(message);
+  if (!isError) {
+    setTimeout(() => {
+      if (el.textContent === message) el.hidden = true;
+    }, 4000);
+  }
+}
+
+function describeApiError(err, username) {
+  if (err instanceof GitHubApiError) {
+    if (err.code === 'NOT_FOUND') {
+      return {
+        title: `User "@${username}" not found`,
+        message: `GitHub does not have a public profile named "${username}".`,
+        hint: 'Double-check the spelling or pick one of the example usernames.',
+      };
+    }
+    if (err.code === 'RATE_LIMIT') {
+      const resetNote = err.resetAt
+        ? `Your unauthenticated limit resets around ${formatLocalTime(err.resetAt)} local time.`
+        : 'Unauthenticated GitHub requests are limited to 60 per hour per IP.';
+      return {
+        title: 'GitHub API rate limit reached',
+        message: err.message,
+        hint: `${resetNote} Previously fetched profiles remain available from your local cache.`,
+      };
+    }
+    if (err.code === 'TIMEOUT') {
+      return {
+        title: 'GitHub took too long to respond',
+        message: err.message,
+        hint: 'GitHub may be experiencing temporary latency. Wait a moment and try again.',
+      };
+    }
+    if (err.code === 'NETWORK') {
+      return {
+        title: 'Connection error',
+        message: err.message,
+        hint: 'Verify that you are online and able to reach api.github.com, then retry.',
+      };
+    }
+  }
+
+  return {
+    title: 'Something went wrong',
+    message: err?.message || 'Unable to load this GitHub profile right now.',
+    hint: 'Please try again in a moment.',
+  };
+}
+
+/* ---------- Theme Management ---------- */
+
+function detectInitialTheme() {
+  const saved = getSavedTheme();
+  if (saved) return saved;
+  if (typeof window !== 'undefined' && window.matchMedia) {
+    if (window.matchMedia('(prefers-color-scheme: light)').matches) {
+      return 'washi';
+    }
+  }
+  return 'sumi';
+}
+
+function applyTheme(theme, { persist = false } = {}) {
+  state.theme = theme;
+  document.documentElement.dataset.theme = theme;
+
+  if (dom.themeColorMeta && THEME_META_COLORS[theme]) {
+    dom.themeColorMeta.setAttribute('content', THEME_META_COLORS[theme]);
+  }
+
+  for (const btn of dom.themeButtons) {
+    const active = btn.dataset.themeChoice === theme;
+    btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+    btn.classList.toggle('is-active', active);
+  }
+
+  if (persist) {
+    saveTheme(theme);
+  }
+
+  // Re-render ASCII contrast immediately on active views without re-fetching data
+  const isLightTheme = theme === 'washi';
+  if (state.profile && state.portrait) {
+    renderProfileCard(dom.cardStage, state.profile, state.portrait, {
+      isLightTheme,
+      animate: false,
+      onRefresh: () => loadProfile(state.profile.login, { bypassCache: true }),
+    });
+  }
+  if (state.battle.slotA && state.battle.slotB) {
+    renderCurrentBattle();
+  }
+}
+
+/* ---------- Mode Switching & URL Synchronization ---------- */
+
+function setMode(mode, { focusTab = false } = {}) {
+  state.mode = mode === 'battle' ? 'battle' : 'profile';
+  const isProfile = state.mode === 'profile';
+
+  dom.tabProfile.classList.toggle('is-active', isProfile);
+  dom.tabProfile.setAttribute('aria-selected', isProfile ? 'true' : 'false');
+  dom.tabBattle.classList.toggle('is-active', !isProfile);
+  dom.tabBattle.setAttribute('aria-selected', !isProfile ? 'true' : 'false');
+
+  dom.panelProfile.hidden = !isProfile;
+  dom.panelBattle.hidden = isProfile;
+
+  if (focusTab) {
+    (isProfile ? dom.tabProfile : dom.tabBattle).focus();
+  }
+}
+
+function syncUrl(urlState, { push = false } = {}) {
+  try {
+    const targetUrl = buildShareUrl(window.location.href, urlState);
+    if (targetUrl === window.location.href) return;
+    if (push) {
+      window.history.pushState(urlState, '', targetUrl);
+    } else {
+      window.history.replaceState(urlState, '', targetUrl);
+    }
+  } catch {
+    // Ignore history API restrictions in unusual environments
+  }
+}
+
+/* ---------- Recent Searches Chips ---------- */
+
+function renderRecentChips() {
+  const recent = getRecentSearches();
+  dom.recentChips.replaceChildren();
+
+  if (recent.length === 0) {
+    dom.recentStrip.hidden = true;
+    return;
+  }
+
+  dom.recentStrip.hidden = false;
+  for (const item of recent) {
+    const chipWrap = document.createElement('span');
+    chipWrap.className = 'recent-chip';
+
+    const selectBtn = document.createElement('button');
+    selectBtn.type = 'button';
+    selectBtn.className = 'recent-chip-select';
+    selectBtn.textContent = item.username;
+    selectBtn.addEventListener('click', () => {
+      dom.usernameInput.value = item.username;
+      clearProfileError();
+      loadProfile(item.username, { pushHistory: true });
+    });
+
+    const removeBtn = document.createElement('button');
+    removeBtn.type = 'button';
+    removeBtn.className = 'recent-chip-remove';
+    removeBtn.setAttribute('aria-label', `Remove ${item.username} from recent searches`);
+    removeBtn.textContent = '×';
+    removeBtn.addEventListener('click', () => {
+      removeRecentSearch(item.username);
+      renderRecentChips();
+    });
+
+    chipWrap.append(selectBtn, removeBtn);
+    dom.recentChips.appendChild(chipWrap);
+  }
+}
+
+/* ---------- Clipboard & Share Utilities ---------- */
+
+async function copyTextWithFallback(text) {
+  if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+    await navigator.clipboard.writeText(text);
+    return;
+  }
+  const textarea = document.createElement('textarea');
+  textarea.value = text;
+  textarea.setAttribute('readonly', '');
+  textarea.style.position = 'fixed';
+  textarea.style.left = '-9999px';
+  document.body.appendChild(textarea);
+  textarea.select();
+  const ok = document.execCommand('copy');
+  document.body.removeChild(textarea);
+  if (!ok) {
+    throw new Error('Clipboard copy is unavailable in this browser.');
+  }
+}
+
+function supportsCopyImage() {
+  return Boolean(
+    typeof navigator !== 'undefined' &&
+      navigator.clipboard &&
+      typeof navigator.clipboard.write === 'function' &&
+      typeof window !== 'undefined' &&
+      typeof window.ClipboardItem === 'function',
+  );
+}
+
+function supportsNativeShare() {
+  return Boolean(typeof navigator !== 'undefined' && typeof navigator.share === 'function');
+}
+
+/* ---------- Profile Flow ---------- */
+
+function showProfileError(message) {
+  dom.profileInputError.textContent = message;
+  dom.profileInputError.hidden = false;
+  dom.usernameInput.setAttribute('aria-invalid', 'true');
+  announce(message);
+}
+
+function clearProfileError() {
+  dom.profileInputError.textContent = '';
+  dom.profileInputError.hidden = true;
+  dom.usernameInput.removeAttribute('aria-invalid');
+}
+
+async function handleDownloadPng() {
+  if (!state.profile) return;
+  const btn = document.getElementById('action-download-png');
+  if (btn) btn.disabled = true;
+  showActionFeedback('Rendering 1080x1350 PNG card...');
+
+  try {
+    const blob = await exportProfileCardBlob(state.profile, state.portrait, state.theme);
+    triggerBlobDownload(blob, `gitcard-${state.profile.login.toLowerCase()}.png`);
+    showActionFeedback(`Downloaded gitcard-${state.profile.login.toLowerCase()}.png (1080x1350).`);
+  } catch (err) {
+    showActionFeedback(
+      `PNG export failed: ${err?.message || 'unexpected canvas error.'}`,
+      { isError: true, onRetry: handleDownloadPng },
+    );
+  } finally {
+    if (btn) btn.disabled = false;
+  }
+}
+
+async function handleCopyProfileLink() {
+  if (!state.profile) return;
+  const url = buildShareUrl(window.location.href, { mode: 'profile', user: state.profile.login });
+  try {
+    await copyTextWithFallback(url);
+    showActionFeedback('Shareable profile link copied to clipboard.');
+  } catch {
+    showActionFeedback(`Could not copy automatically. Share URL: ${url}`, { isError: true });
+  }
+}
+
+async function handleCopyProfileImage() {
+  if (!state.profile || !supportsCopyImage()) return;
+  const btn = document.getElementById('action-copy-image');
+  if (btn) btn.disabled = true;
+  showActionFeedback('Preparing PNG image for clipboard...');
+
+  try {
+    const blob = await exportProfileCardBlob(state.profile, state.portrait, state.theme);
+    await navigator.clipboard.write([new window.ClipboardItem({ 'image/png': blob })]);
+    showActionFeedback('Card PNG image copied to clipboard.');
+  } catch (err) {
+    showActionFeedback(
+      `Could not copy image (${err?.message || 'permission denied'}). Try Download PNG instead.`,
+      { isError: true, onRetry: handleCopyProfileImage },
+    );
+  } finally {
+    if (btn) btn.disabled = false;
+  }
+}
+
+async function handleNativeShare() {
+  if (!state.profile || !supportsNativeShare()) return;
+  const shareUrl = buildShareUrl(window.location.href, {
+    mode: 'profile',
+    user: state.profile.login,
+  });
+  const shareData = {
+    title: `${state.profile.name} (@${state.profile.login}) — GitCard`,
+    text: `${state.profile.name} is a ${state.profile.title} (Score ${state.profile.score.total}/1,000) on GitCard.`,
+    url: shareUrl,
+  };
+
+  try {
+    if (typeof navigator.canShare === 'function') {
+      const blob = await exportProfileCardBlob(state.profile, state.portrait, state.theme);
+      const file = new File([blob], `gitcard-${state.profile.login.toLowerCase()}.png`, {
+        type: 'image/png',
+      });
+      if (navigator.canShare({ files: [file] })) {
+        await navigator.share({ ...shareData, files: [file] });
+        showActionFeedback('Shared GitCard successfully.');
+        return;
+      }
+    }
+    await navigator.share(shareData);
+    showActionFeedback('Shared GitCard link.');
+  } catch (err) {
+    if (err?.name === 'AbortError') return;
+    showActionFeedback('Could not open native share sheet. Try Copy share link instead.', {
+      isError: true,
+    });
+  }
+}
+
+async function loadProfile(username, { bypassCache = false, pushHistory = false } = {}) {
+  const normalized = username.trim().toLowerCase();
+
+  // Prevent duplicate submission of the exact same in-flight lookup (unless explicitly refreshing)
+  if (state.profileInFlightUser === normalized && !bypassCache) {
+    return;
+  }
+
+  // Abort any older in-flight profile request so stale results can never overwrite newer ones
+  if (state.profileController) {
+    state.profileController.abort();
+  }
+
+  const controller = new AbortController();
+  const seq = state.profileSeq + 1;
+  state.profileSeq = seq;
+  state.profileController = controller;
+  state.profileInFlightUser = normalized;
+
+  clearActionFeedback();
+  dom.cardActions.hidden = true;
+  dom.insightsSection.hidden = true;
+  dom.heroArg.textContent = username;
+  renderSkeletonCard(dom.cardStage, username);
+  announce(`Loading GitHub profile for ${username}`);
+
+  try {
+    const profile = await fetchGitHubProfile(username, {
+      bypassCache,
+      signal: controller.signal,
+    });
+
+    // Guard against stale completion after another search started
+    if (seq !== state.profileSeq || controller.signal.aborted) return;
+
+    const portrait = await generateAsciiPortrait(profile);
+    if (seq !== state.profileSeq || controller.signal.aborted) return;
+
+    state.profile = profile;
+    state.portrait = portrait;
+    state.profileInFlightUser = null;
+
+    dom.usernameInput.value = profile.login;
+    dom.heroArg.textContent = profile.login;
+    document.title = `${profile.login} — GitCard`;
+
+    addRecentSearch(profile.login);
+    renderRecentChips();
+    syncUrl({ mode: 'profile', user: profile.login }, { push: pushHistory });
+
+    renderProfileCard(dom.cardStage, profile, portrait, {
+      isLightTheme: state.theme === 'washi',
+      animate: true,
+      onRefresh: () => loadProfile(profile.login, { bypassCache: true }),
+    });
+
+    renderCardActions(dom.cardActions, {
+      onDownloadPng: handleDownloadPng,
+      onCopyLink: handleCopyProfileLink,
+      onCopyImage: handleCopyProfileImage,
+      onNativeShare: handleNativeShare,
+      onRefresh: () => loadProfile(profile.login, { bypassCache: true }),
+      canCopyImage: supportsCopyImage(),
+      canShare: supportsNativeShare(),
+    });
+
+    renderInsightsSection(dom.insightsSection, profile);
+    announce(`Loaded GitCard for ${profile.name} (${profile.login}), score ${profile.score.total} out of 1,000.`);
+  } catch (err) {
+    if (seq !== state.profileSeq || err?.code === 'ABORTED' || controller.signal.aborted) {
+      return;
+    }
+
+    state.profile = null;
+    state.portrait = null;
+    state.profileInFlightUser = null;
+    dom.cardActions.hidden = true;
+    dom.insightsSection.hidden = true;
+
+    const info = describeApiError(err, username);
+    renderErrorCard(dom.cardStage, {
+      ...info,
+      onRetry: () => loadProfile(username, { bypassCache }),
+    });
+    announce(`${info.title}. ${info.message}`);
+  } finally {
+    if (seq === state.profileSeq) {
+      state.profileInFlightUser = null;
+    }
+  }
+}
+
+/* ---------- Battle Flow ---------- */
+
+function clearBattleErrors() {
+  for (const [errEl, inputEl] of [
+    [dom.battleErrorA, dom.battleUserA],
+    [dom.battleErrorB, dom.battleUserB],
+  ]) {
+    errEl.textContent = '';
+    errEl.hidden = true;
+    inputEl.removeAttribute('aria-invalid');
+  }
+  dom.battleFormError.textContent = '';
+  dom.battleFormError.hidden = true;
+}
+
+function renderCurrentBattle() {
+  if (!state.battle.slotA || !state.battle.slotB) return;
+
+  renderBattleOutcome(dom.battleStage, {
+    slotA: state.battle.slotA,
+    slotB: state.battle.slotB,
+    comparison: state.battle.comparison,
+    isLightTheme: state.theme === 'washi',
+    onRetryA: () => retryBattleSlot('a'),
+    onRetryB: () => retryBattleSlot('b'),
+    onCopyLink: handleCopyBattleLink,
+    onRefreshBoth: () => {
+      if (state.battle.users) {
+        startBattle(state.battle.users[0], state.battle.users[1], { bypassCache: true });
+      }
+    },
+  });
+}
+
+async function handleCopyBattleLink() {
+  if (!state.battle.users) return;
+  const url = buildShareUrl(window.location.href, {
+    mode: 'battle',
+    users: state.battle.users,
+  });
+  try {
+    await copyTextWithFallback(url);
+    showBattleFeedback('Shareable battle link copied to clipboard.');
+  } catch {
+    showBattleFeedback(`Could not copy automatically. Share URL: ${url}`, { isError: true });
+  }
+}
+
+async function fetchBattleSlot(username, { bypassCache, signal }) {
+  try {
+    const profile = await fetchGitHubProfile(username, { bypassCache, signal });
+    const portrait = await generateAsciiPortrait(profile);
+    return { ok: true, username: profile.login, profile, portrait };
+  } catch (err) {
+    if (err?.code === 'ABORTED' || signal?.aborted) {
+      throw err;
+    }
+    return { ok: false, username, error: describeApiError(err, username) };
+  }
+}
+
+async function retryBattleSlot(which) {
+  const slot = which === 'a' ? state.battle.slotA : state.battle.slotB;
+  if (!slot || !slot.username) return;
+
+  const seq = state.battle.seq + 1;
+  state.battle.seq = seq;
+  const controller = new AbortController();
+  state.battle.controller = controller;
+
+  announce(`Retrying @${slot.username}...`);
+  const updated = await fetchBattleSlot(slot.username, {
+    bypassCache: true,
+    signal: controller.signal,
+  });
+
+  if (seq !== state.battle.seq || controller.signal.aborted) return;
+
+  if (which === 'a') state.battle.slotA = updated;
+  else state.battle.slotB = updated;
+
+  if (state.battle.slotA?.ok && state.battle.slotB?.ok) {
+    state.battle.comparison = compareProfiles(state.battle.slotA.profile, state.battle.slotB.profile);
+    state.battle.users = [state.battle.slotA.profile.login, state.battle.slotB.profile.login];
+    syncUrl({ mode: 'battle', users: state.battle.users }, { push: false });
+  } else {
+    state.battle.comparison = null;
+  }
+
+  renderCurrentBattle();
+}
+
+async function startBattle(userA, userB, { bypassCache = false, pushHistory = false } = {}) {
+  const key = `${userA.toLowerCase()}::${userB.toLowerCase()}`;
+  if (state.battle.inFlightKey === key && !bypassCache) {
+    return;
+  }
+
+  if (state.battle.controller) {
+    state.battle.controller.abort();
+  }
+
+  const controller = new AbortController();
+  const seq = state.battle.seq + 1;
+  state.battle.seq = seq;
+  state.battle.controller = controller;
+  state.battle.inFlightKey = key;
+
+  dom.battleBtn.disabled = true;
+  renderBattleLoading(dom.battleStage, userA, userB);
+  announce(`Starting battle between ${userA} and ${userB}`);
+
+  try {
+    const [slotA, slotB] = await Promise.all([
+      fetchBattleSlot(userA, { bypassCache, signal: controller.signal }),
+      fetchBattleSlot(userB, { bypassCache, signal: controller.signal }),
+    ]);
+
+    if (seq !== state.battle.seq || controller.signal.aborted) return;
+
+    state.battle.slotA = slotA;
+    state.battle.slotB = slotB;
+
+    if (slotA.ok && slotB.ok) {
+      state.battle.comparison = compareProfiles(slotA.profile, slotB.profile);
+      state.battle.users = [slotA.profile.login, slotB.profile.login];
+      dom.battleUserA.value = slotA.profile.login;
+      dom.battleUserB.value = slotB.profile.login;
+      document.title = `${slotA.profile.login} vs ${slotB.profile.login} — GitCard`;
+      syncUrl({ mode: 'battle', users: state.battle.users }, { push: pushHistory });
+    } else {
+      state.battle.comparison = null;
+      state.battle.users = [userA, userB];
+    }
+
+    renderCurrentBattle();
+
+    if (slotA.ok && slotB.ok) {
+      const winner = state.battle.comparison.overallWinner;
+      const summary =
+        winner === 'tie'
+          ? `Battle complete: tie at ${state.battle.comparison.scoreA} points.`
+          : `Battle complete: ${winner === 'a' ? slotA.profile.login : slotB.profile.login} leads on overall score.`;
+      announce(summary);
+    } else {
+      announce('Battle finished with one or more profile errors.');
+    }
+  } catch (err) {
+    if (seq !== state.battle.seq || err?.code === 'ABORTED' || controller.signal.aborted) return;
+    renderErrorCard(dom.battleStage, {
+      ...describeApiError(err, `${userA} vs ${userB}`),
+      onRetry: () => startBattle(userA, userB, { bypassCache }),
+    });
+  } finally {
+    if (seq === state.battle.seq) {
+      state.battle.inFlightKey = null;
+      dom.battleBtn.disabled = false;
+    }
+  }
+}
+
+/* ---------- Event Listeners ---------- */
+
+function bindEvents() {
+  // Brand reset to home empty state
+  dom.brandLink.addEventListener('click', (event) => {
+    event.preventDefault();
+    setMode('profile');
+    clearProfileError();
+    clearActionFeedback();
+    if (state.profileController) state.profileController.abort();
+    state.profile = null;
+    state.portrait = null;
+    dom.usernameInput.value = '';
+    dom.heroArg.textContent = 'username';
+    dom.cardActions.hidden = true;
+    dom.insightsSection.hidden = true;
+    document.title = 'GitCard — Terminal Developer Profile Cards for GitHub';
+    renderEmptyState(dom.cardStage);
+    syncUrl({ mode: 'profile', user: null }, { push: true });
+  });
+
+  // Mode tabs (click + Left/Right keyboard arrows per WAI-ARIA tablist)
+  const tabs = [dom.tabProfile, dom.tabBattle];
+  for (const tab of tabs) {
+    tab.addEventListener('click', () => {
+      const targetMode = tab.dataset.mode;
+      setMode(targetMode);
+      if (targetMode === 'battle' && !state.battle.slotA) {
+        renderBattleEmptyState(dom.battleStage);
+      }
+    });
+
+    tab.addEventListener('keydown', (event) => {
+      if (event.key === 'ArrowRight' || event.key === 'ArrowLeft') {
+        event.preventDefault();
+        const nextMode = tab === dom.tabProfile ? 'battle' : 'profile';
+        setMode(nextMode, { focusTab: true });
+        if (nextMode === 'battle' && !state.battle.slotA) {
+          renderBattleEmptyState(dom.battleStage);
+        }
+      }
+    });
+  }
+
+  // Theme buttons
+  for (const btn of dom.themeButtons) {
+    btn.addEventListener('click', () => {
+      applyTheme(btn.dataset.themeChoice, { persist: true });
+    });
+  }
+
+  // Profile form submit
+  dom.profileForm.addEventListener('submit', (event) => {
+    event.preventDefault();
+    clearProfileError();
+    const parsed = parseUsernameInput(dom.usernameInput.value);
+    if (!parsed.ok) {
+      showProfileError(parsed.error);
+      dom.usernameInput.focus();
+      return;
+    }
+    loadProfile(parsed.username, { pushHistory: true });
+  });
+
+  dom.usernameInput.addEventListener('input', () => {
+    if (!dom.profileInputError.hidden) clearProfileError();
+  });
+
+  // Example profile chips
+  dom.exampleChips.addEventListener('click', (event) => {
+    const btn = event.target.closest('[data-example-user]');
+    if (!btn) return;
+    const username = btn.dataset.exampleUser;
+    dom.usernameInput.value = username;
+    clearProfileError();
+    loadProfile(username, { pushHistory: true });
+  });
+
+  // Clear recent searches
+  dom.clearRecentBtn.addEventListener('click', () => {
+    clearRecentSearches();
+    renderRecentChips();
+    announce('Cleared recent searches.');
+  });
+
+  // Battle form submit
+  dom.battleForm.addEventListener('submit', (event) => {
+    event.preventDefault();
+    clearBattleErrors();
+
+    const parsedA = parseUsernameInput(dom.battleUserA.value);
+    const parsedB = parseUsernameInput(dom.battleUserB.value);
+    let hasError = false;
+
+    if (!parsedA.ok) {
+      dom.battleErrorA.textContent = parsedA.error;
+      dom.battleErrorA.hidden = false;
+      dom.battleUserA.setAttribute('aria-invalid', 'true');
+      hasError = true;
+    }
+
+    if (!parsedB.ok) {
+      dom.battleErrorB.textContent = parsedB.error;
+      dom.battleErrorB.hidden = false;
+      dom.battleUserB.setAttribute('aria-invalid', 'true');
+      hasError = true;
+    }
+
+    if (hasError) {
+      (parsedA.ok ? dom.battleUserB : dom.battleUserA).focus();
+      announce('Please fix the invalid battle username inputs.');
+      return;
+    }
+
+    if (parsedA.username.toLowerCase() === parsedB.username.toLowerCase()) {
+      const msg = 'Enter two different GitHub usernames to start a battle.';
+      dom.battleFormError.textContent = msg;
+      dom.battleFormError.hidden = false;
+      dom.battleUserB.setAttribute('aria-invalid', 'true');
+      dom.battleUserB.focus();
+      announce(msg);
+      return;
+    }
+
+    startBattle(parsedA.username, parsedB.username, { pushHistory: true });
+  });
+
+  // Battle example matchup chips
+  dom.battleForm.addEventListener('click', (event) => {
+    const btn = event.target.closest('[data-battle-pair]');
+    if (!btn) return;
+    const [uA, uB] = btn.dataset.battlePair.split(',');
+    dom.battleUserA.value = uA;
+    dom.battleUserB.value = uB;
+    clearBattleErrors();
+    startBattle(uA, uB, { pushHistory: true });
+  });
+
+  // Browser Back / Forward navigation
+  window.addEventListener('popstate', () => {
+    applyInitialRouteFromUrl();
+  });
+}
+
+/* ---------- Initial Boot ---------- */
+
+function applyInitialRouteFromUrl() {
+  const route = parseQueryState(window.location.search);
+
+  if (route.mode === 'battle') {
+    setMode('battle');
+    const [rawA, rawB] = route.battleUsers;
+    dom.battleUserA.value = rawA;
+    dom.battleUserB.value = rawB;
+    clearBattleErrors();
+
+    const parsedA = parseUsernameInput(rawA);
+    const parsedB = parseUsernameInput(rawB);
+    if (
+      parsedA.ok &&
+      parsedB.ok &&
+      parsedA.username.toLowerCase() !== parsedB.username.toLowerCase()
+    ) {
+      startBattle(parsedA.username, parsedB.username, { pushHistory: false });
+    } else {
+      renderBattleEmptyState(dom.battleStage);
+      if (rawA || rawB) {
+        dom.battleFormError.textContent =
+          'The battle link needs two different valid GitHub usernames (for example, ?battle=octocat,torvalds).';
+        dom.battleFormError.hidden = false;
+      }
+    }
+    return;
+  }
+
+  setMode('profile');
+  if (route.user) {
+    dom.usernameInput.value = route.user;
+    clearProfileError();
+    const parsed = parseUsernameInput(route.user);
+    if (parsed.ok) {
+      loadProfile(parsed.username, { pushHistory: false });
+    } else {
+      renderEmptyState(dom.cardStage);
+      showProfileError(parsed.error);
+    }
+  } else {
+    state.profile = null;
+    state.portrait = null;
+    dom.usernameInput.value = '';
+    dom.heroArg.textContent = 'username';
+    dom.cardActions.hidden = true;
+    dom.insightsSection.hidden = true;
+    renderEmptyState(dom.cardStage);
+  }
+}
+
+function init() {
+  applyTheme(detectInitialTheme(), { persist: false });
+  renderRecentChips();
+  renderBattleEmptyState(dom.battleStage);
+  bindEvents();
+  applyInitialRouteFromUrl();
+}
+
+init();

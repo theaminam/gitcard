@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="sumi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' https://avatars.githubusercontent.com https://*.githubusercontent.com data: blob:; connect-src 'self' https://api.github.com https://avatars.githubusercontent.com https://*.githubusercontent.com; font-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self';">
+  <title>GitCard — Terminal Developer Profile Cards for GitHub</title>
+  <meta name="description" content="Turn any public GitHub profile into a shareable terminal developer identity card with real stats, language breakdown, badges, Battle mode, and 1080x1350 PNG export.">
+  <meta name="theme-color" content="#0F1115">
+
+  <!-- Open Graph -->
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="GitCard — Terminal Developer Profile Cards for GitHub">
+  <meta property="og:description" content="Generate a shareable neofetch-style GitHub developer card from public GitHub data, compare profiles in Battle mode, and export a crisp PNG.">
+  <meta property="og:image" content="./assets/og-image.png">
+  <meta property="og:image:width" content="1280">
+  <meta property="og:image:height" content="640">
+
+  <!-- Twitter Card -->
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="GitCard — Terminal Developer Profile Cards for GitHub">
+  <meta name="twitter:description" content="Turn any public GitHub profile into a shareable terminal developer card. Zero tokens, zero tracking, 100% public GitHub data.">
+  <meta name="twitter:image" content="./assets/og-image.png">
+
+  <!-- Icons (relative paths for GitHub Pages subpath compatibility) -->
+  <link rel="icon" type="image/svg+xml" href="./assets/favicon.svg">
+  <link rel="icon" type="image/png" sizes="32x32" href="./assets/favicon-32.png">
+  <link rel="apple-touch-icon" sizes="180x180" href="./assets/apple-touch-icon.png">
+
+  <link rel="stylesheet" href="./css/styles.css">
+</head>
+<body>
+  <a class="skip-link" href="#main-content">Skip to main content</a>
+
+  <header class="site-header">
+    <div class="container header-inner">
+      <a class="brand" href="./" id="brand-link" aria-label="GitCard home">
+        <img class="brand-icon" src="./assets/favicon.svg" width="28" height="28" alt="" aria-hidden="true">
+        <span class="brand-wordmark">GitCard</span>
+      </a>
+
+      <nav class="mode-nav" aria-label="Application mode" role="tablist">
+        <button
+          type="button"
+          id="tab-profile"
+          class="mode-tab is-active"
+          role="tab"
+          aria-selected="true"
+          aria-controls="panel-profile"
+          data-mode="profile"
+        >Profile</button>
+        <button
+          type="button"
+          id="tab-battle"
+          class="mode-tab"
+          role="tab"
+          aria-selected="false"
+          aria-controls="panel-battle"
+          data-mode="battle"
+        >Battle</button>
+      </nav>
+
+      <div class="theme-switcher" role="group" aria-label="Color theme">
+        <button type="button" class="theme-btn" data-theme-choice="sumi" aria-pressed="true" title="Sumi dark terminal theme">Sumi</button>
+        <button type="button" class="theme-btn" data-theme-choice="tokyo" aria-pressed="false" title="Tokyo editor terminal theme">Tokyo</button>
+        <button type="button" class="theme-btn" data-theme-choice="washi" aria-pressed="false" title="Washi light paper terminal theme">Washi</button>
+      </div>
+    </div>
+  </header>
+
+  <main id="main-content" class="site-main">
+    <div class="sr-only" id="status-announcer" aria-live="polite" aria-atomic="true"></div>
+
+    <!-- PROFILE MODE -->
+    <section id="panel-profile" class="mode-panel" role="tabpanel" aria-labelledby="tab-profile">
+      <div class="container narrow">
+        <div class="hero">
+          <h1 class="hero-title">
+            <span class="prompt-dollar" aria-hidden="true">$</span>
+            <span>gitcard</span>
+            <span class="hero-arg" id="hero-username-arg">username</span>
+          </h1>
+          <p class="hero-subtitle">Turn any public GitHub profile into a shareable terminal developer card.</p>
+        </div>
+
+        <form id="profile-form" class="search-form" novalidate>
+          <label class="sr-only" for="username-input">GitHub username or profile URL</label>
+          <div class="search-row">
+            <div class="input-shell">
+              <span class="input-prefix" aria-hidden="true">@</span>
+              <input
+                id="username-input"
+                name="username"
+                type="text"
+                class="text-input"
+                placeholder="octocat, @torvalds, or github.com/sindresorhus"
+                autocomplete="off"
+                autocapitalize="none"
+                spellcheck="false"
+                aria-describedby="profile-input-error"
+              >
+            </div>
+            <button type="submit" id="generate-btn" class="btn btn-primary">Generate card</button>
+          </div>
+          <p id="profile-input-error" class="form-error" role="alert" hidden></p>
+
+          <div class="chip-strip">
+            <span class="chip-label">Examples:</span>
+            <div class="chip-list" id="example-chips">
+              <button type="button" class="chip" data-example-user="octocat">octocat</button>
+              <button type="button" class="chip" data-example-user="torvalds">torvalds</button>
+              <button type="button" class="chip" data-example-user="sindresorhus">sindresorhus</button>
+            </div>
+          </div>
+
+          <div class="chip-strip recent-strip" id="recent-strip" hidden>
+            <span class="chip-label">Recent:</span>
+            <div class="chip-list" id="recent-chips"></div>
+            <button type="button" id="clear-recent-btn" class="text-link-btn">Clear</button>
+          </div>
+        </form>
+
+        <!-- Primary focal card slot -->
+        <div id="card-stage" class="card-stage" aria-live="polite"></div>
+
+        <!-- Primary card actions (hidden until a card is active) -->
+        <div id="card-actions" class="card-actions" hidden></div>
+        <p id="action-feedback" class="action-feedback" role="status" aria-live="polite" hidden></p>
+
+        <!-- Secondary insights & score explanation below the fold -->
+        <section id="insights-section" class="insights-section" aria-label="Profile insights and score breakdown" hidden></section>
+      </div>
+    </section>
+
+    <!-- BATTLE MODE -->
+    <section id="panel-battle" class="mode-panel" role="tabpanel" aria-labelledby="tab-battle" hidden>
+      <div class="container">
+        <div class="hero hero-battle">
+          <h2 class="hero-title">
+            <span class="prompt-dollar" aria-hidden="true">$</span>
+            <span>gitcard</span>
+            <span class="hero-arg">--battle</span>
+          </h2>
+          <p class="hero-subtitle">Compare two public GitHub profiles side by side across stars, followers, repos, forks, languages, and score.</p>
+        </div>
+
+        <form id="battle-form" class="battle-form" novalidate>
+          <div class="battle-inputs">
+            <div class="field-group">
+              <label class="field-label" for="battle-user-a">Developer A</label>
+              <div class="input-shell">
+                <span class="input-prefix" aria-hidden="true">@</span>
+                <input
+                  id="battle-user-a"
+                  name="userA"
+                  type="text"
+                  class="text-input"
+                  placeholder="octocat"
+                  autocomplete="off"
+                  autocapitalize="none"
+                  spellcheck="false"
+                  aria-describedby="battle-error-a"
+                >
+              </div>
+              <p id="battle-error-a" class="form-error" role="alert" hidden></p>
+            </div>
+
+            <div class="battle-form-vs" aria-hidden="true">VS</div>
+
+            <div class="field-group">
+              <label class="field-label" for="battle-user-b">Developer B</label>
+              <div class="input-shell">
+                <span class="input-prefix" aria-hidden="true">@</span>
+                <input
+                  id="battle-user-b"
+                  name="userB"
+                  type="text"
+                  class="text-input"
+                  placeholder="torvalds"
+                  autocomplete="off"
+                  autocapitalize="none"
+                  spellcheck="false"
+                  aria-describedby="battle-error-b"
+                >
+              </div>
+              <p id="battle-error-b" class="form-error" role="alert" hidden></p>
+            </div>
+          </div>
+
+          <p id="battle-form-error" class="form-error battle-global-error" role="alert" hidden></p>
+
+          <div class="battle-submit-row">
+            <button type="submit" id="battle-btn" class="btn btn-primary">Start battle</button>
+            <div class="chip-strip battle-examples">
+              <span class="chip-label">Try:</span>
+              <div class="chip-list">
+                <button type="button" class="chip" data-battle-pair="octocat,torvalds">octocat vs torvalds</button>
+                <button type="button" class="chip" data-battle-pair="sindresorhus,gaearon">sindresorhus vs gaearon</button>
+              </div>
+            </div>
+          </div>
+        </form>
+
+        <div id="battle-stage" class="battle-stage" aria-live="polite"></div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <p class="footer-note">
+        GitCard uses public GitHub REST API data only. Not affiliated with GitHub. Scores are a playful comparison metric, not an official ranking.
+      </p>
+      <p class="footer-meta">
+        <span>Zero tokens</span>
+        <span aria-hidden="true">&middot;</span>
+        <span>Zero tracking</span>
+        <span aria-hidden="true">&middot;</span>
+        <span>MIT Open Source</span>
+      </p>
+    </div>
+  </footer>
+
+  <script type="module" src="./js/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,11 @@
+{
+  "name": "gitcard",
+  "version": "1.0.0",
+  "description": "Turn any public GitHub profile into a shareable terminal developer card.",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test"
+  },
+  "license": "MIT"
+}
