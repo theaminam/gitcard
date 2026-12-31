@@ -115,6 +115,12 @@ export function createIcon(name) {
     case 'edit':
       addPath('M13.8 3.7l2.5 2.5L7 15.5H4.5V13l9.3-9.3z');
       break;
+    case 'battle':
+      addPath('M4 6.5h12');
+      addPath('M12.5 3.5L16 6.5l-3.5 3');
+      addPath('M16 13.5H4');
+      addPath('M7.5 10.5L4 13.5l3.5 3');
+      break;
     default:
       addPath('M10 10h.01');
   }
@@ -601,12 +607,21 @@ export function renderProfileCard(
  */
 export function renderCardActions(
   container,
-  { onDownloadPng, onCopyLink, onCopyImage, onNativeShare, onRefresh, canCopyImage, canShare },
+  {
+    onDownloadPng,
+    onCopyLink,
+    onCopyImage,
+    onNativeShare,
+    onBattle,
+    onRefresh,
+    canCopyImage,
+    canShare,
+  },
 ) {
   container.replaceChildren();
   container.hidden = false;
 
-  const downloadBtn = el('button', 'btn btn-primary');
+  const downloadBtn = el('button', 'btn btn-primary action-primary');
   downloadBtn.type = 'button';
   downloadBtn.id = 'action-download-png';
   downloadBtn.append(createIcon('download'), el('span', '', 'Download PNG'));
@@ -615,7 +630,8 @@ export function renderCardActions(
   const copyLinkBtn = el('button', 'btn btn-secondary');
   copyLinkBtn.type = 'button';
   copyLinkBtn.id = 'action-copy-link';
-  copyLinkBtn.append(createIcon('link'), el('span', '', 'Copy share link'));
+  copyLinkBtn.setAttribute('aria-label', 'Copy shareable profile link');
+  copyLinkBtn.append(createIcon('link'), el('span', '', 'Copy link'));
   copyLinkBtn.addEventListener('click', onCopyLink);
 
   container.append(downloadBtn, copyLinkBtn);
@@ -624,6 +640,7 @@ export function renderCardActions(
     const copyImgBtn = el('button', 'btn btn-secondary');
     copyImgBtn.type = 'button';
     copyImgBtn.id = 'action-copy-image';
+    copyImgBtn.setAttribute('aria-label', 'Copy card PNG image to clipboard');
     copyImgBtn.append(createIcon('image'), el('span', '', 'Copy image'));
     copyImgBtn.addEventListener('click', onCopyImage);
     container.appendChild(copyImgBtn);
@@ -633,14 +650,26 @@ export function renderCardActions(
     const shareBtn = el('button', 'btn btn-secondary');
     shareBtn.type = 'button';
     shareBtn.id = 'action-native-share';
+    shareBtn.setAttribute('aria-label', 'Share this GitCard');
     shareBtn.append(createIcon('share'), el('span', '', 'Share'));
     shareBtn.addEventListener('click', onNativeShare);
     container.appendChild(shareBtn);
   }
 
+  if (typeof onBattle === 'function') {
+    const battleBtn = el('button', 'btn btn-secondary');
+    battleBtn.type = 'button';
+    battleBtn.id = 'action-battle';
+    battleBtn.setAttribute('aria-label', 'Compare this developer in Battle mode');
+    battleBtn.append(createIcon('battle'), el('span', '', 'Battle'));
+    battleBtn.addEventListener('click', onBattle);
+    container.appendChild(battleBtn);
+  }
+
   const refreshBtn = el('button', 'btn btn-secondary');
   refreshBtn.type = 'button';
   refreshBtn.id = 'action-refresh';
+  refreshBtn.setAttribute('aria-label', 'Refresh GitHub profile data');
   refreshBtn.append(createIcon('refresh'), el('span', '', 'Refresh'));
   refreshBtn.addEventListener('click', onRefresh);
   container.appendChild(refreshBtn);

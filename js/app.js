@@ -87,7 +87,10 @@ const dom = {
 
   heroArg: document.getElementById('hero-username-arg'),
   profileForm: document.getElementById('profile-form'),
+  profileInputShell: document.getElementById('profile-input-shell'),
   usernameInput: document.getElementById('username-input'),
+  clearUsernameBtn: document.getElementById('clear-username-btn'),
+  searchKbdHint: document.getElementById('search-kbd-hint'),
   generateBtn: document.getElementById('generate-btn'),
   profileInputError: document.getElementById('profile-input-error'),
   exampleChips: document.getElementById('example-chips'),
@@ -100,8 +103,13 @@ const dom = {
   insightsSection: document.getElementById('insights-section'),
 
   battleForm: document.getElementById('battle-form'),
+  battleShellA: document.getElementById('battle-shell-a'),
+  battleShellB: document.getElementById('battle-shell-b'),
   battleUserA: document.getElementById('battle-user-a'),
   battleUserB: document.getElementById('battle-user-b'),
+  clearBattleA: document.getElementById('clear-battle-a'),
+  clearBattleB: document.getElementById('clear-battle-b'),
+  battleSwapBtn: document.getElementById('battle-swap-btn'),
   battleErrorA: document.getElementById('battle-error-a'),
   battleErrorB: document.getElementById('battle-error-b'),
   battleFormError: document.getElementById('battle-form-error'),
@@ -327,6 +335,27 @@ function updateActiveChips(activeLogin = null) {
   }
 }
 
+function syncInputDecorations() {
+  const hasUser = Boolean(dom.usernameInput.value.length);
+  if (dom.clearUsernameBtn) dom.clearUsernameBtn.hidden = !hasUser;
+  if (dom.searchKbdHint) dom.searchKbdHint.hidden = hasUser;
+  if (dom.clearBattleA) dom.clearBattleA.hidden = !dom.battleUserA.value.length;
+  if (dom.clearBattleB) dom.clearBattleB.hidden = !dom.battleUserB.value.length;
+}
+
+function updateActiveBattleChips(users = null) {
+  const activeKey =
+    Array.isArray(users) && users.length === 2
+      ? `${users[0].toLowerCase()},${users[1].toLowerCase()}`
+      : null;
+  for (const chip of dom.battleForm.querySelectorAll('[data-battle-pair]')) {
+    const pairKey = chip.dataset.battlePair.toLowerCase();
+    const match = Boolean(activeKey && pairKey === activeKey);
+    chip.classList.toggle('is-current', match);
+    chip.setAttribute('aria-pressed', match ? 'true' : 'false');
+  }
+}
+
 function refreshFreshnessLabel() {
   const node = dom.cardStage.querySelector('.freshness-text[data-fetched-at]');
   if (!node) return;
@@ -358,6 +387,7 @@ function renderRecentChips() {
     selectBtn.textContent = item.username;
     selectBtn.addEventListener('click', () => {
       dom.usernameInput.value = item.username;
+      syncInputDecorations();
       clearProfileError();
       loadProfile(item.username, { pushHistory: true });
     });
@@ -426,6 +456,7 @@ function showProfileError(message) {
   dom.profileInputError.textContent = message;
   dom.profileInputError.hidden = false;
   dom.usernameInput.setAttribute('aria-invalid', 'true');
+  if (dom.profileInputShell) dom.profileInputShell.classList.add('is-invalid');
   announce(message);
 }
 
@@ -433,6 +464,7 @@ function clearProfileError() {
   dom.profileInputError.textContent = '';
   dom.profileInputError.hidden = true;
   dom.usernameInput.removeAttribute('aria-invalid');
+  if (dom.profileInputShell) dom.profileInputShell.classList.remove('is-invalid');
 }
 
 async function handleDownloadPng() {
@@ -588,6 +620,7 @@ async function loadProfile(username, { bypassCache = false, pushHistory = false 
     state.profileInFlightUser = null;
 
     dom.usernameInput.value = profile.login;
+    syncInputDecorations();
     dom.heroArg.textContent = profile.login;
     document.title = `${profile.login} — GitCard`;
 
@@ -607,6 +640,7 @@ async function loadProfile(username, { bypassCache = false, pushHistory = false 
       onCopyLink: handleCopyProfileLink,
       onCopyImage: handleCopyProfileImage,
       onNativeShare: handleNativeShare,
+      onBattle: () => openBattleWithUser(profile.login),
       onRefresh: () => loadProfile(profile.login, { bypassCache: true }),
       canCopyImage: supportsCopyImage(),
       canShare: supportsNativeShare(),
@@ -640,6 +674,7 @@ async function loadProfile(username, { bypassCache = false, pushHistory = false 
       onSelectExample: isNotFound
         ? (sample) => {
             dom.usernameInput.value = sample;
+            syncInputDecorations();
             clearProfileError();
             loadProfile(sample, { pushHistory: true });
           }
@@ -658,14 +693,31 @@ async function loadProfile(username, { bypassCache = false, pushHistory = false 
 
 /* ---------- Battle Flow ---------- */
 
+function openBattleWithUser(login) {
+  setMode('battle');
+  clearBattleErrors();
+  dom.battleUserA.value = login;
+  if (dom.battleUserB.value.trim().toLowerCase() === login.toLowerCase()) {
+    dom.battleUserB.value = '';
+  }
+  syncInputDecorations();
+  if (!state.battle.slotA) {
+    renderBattleEmptyState(dom.battleStage);
+  }
+  document.title = 'Battle — GitCard';
+  dom.battleUserB.focus();
+  announce(`Loaded @${login} as Developer A. Enter Developer B to start a battle.`);
+}
+
 function clearBattleErrors() {
-  for (const [errEl, inputEl] of [
-    [dom.battleErrorA, dom.battleUserA],
-    [dom.battleErrorB, dom.battleUserB],
+  for (const [errEl, inputEl, shellEl] of [
+    [dom.battleErrorA, dom.battleUserA, dom.battleShellA],
+    [dom.battleErrorB, dom.battleUserB, dom.battleShellB],
   ]) {
     errEl.textContent = '';
     errEl.hidden = true;
     inputEl.removeAttribute('aria-invalid');
+    if (shellEl) shellEl.classList.remove('is-invalid');
   }
   dom.battleFormError.textContent = '';
   dom.battleFormError.hidden = true;
@@ -785,7 +837,7 @@ async function startBattle(userA, userB, { bypassCache = false, pushHistory = fa
   state.battle.controller = controller;
   state.battle.inFlightKey = key;
 
-  dom.battleBtn.disabled = true;
+  dom.battleBtn.setAttribute('aria-busy', 'true');
   dom.battleBtn.textContent = 'Battling…';
   renderBattleLoading(dom.battleStage, userA, userB);
   announce(`Starting battle between ${userA} and ${userB}`);
@@ -806,11 +858,14 @@ async function startBattle(userA, userB, { bypassCache = false, pushHistory = fa
       state.battle.users = [slotA.profile.login, slotB.profile.login];
       dom.battleUserA.value = slotA.profile.login;
       dom.battleUserB.value = slotB.profile.login;
+      syncInputDecorations();
+      updateActiveBattleChips(state.battle.users);
       document.title = `${slotA.profile.login} vs ${slotB.profile.login} — GitCard`;
       syncUrl({ mode: 'battle', users: state.battle.users }, { push: pushHistory });
     } else {
       state.battle.comparison = null;
       state.battle.users = [userA, userB];
+      updateActiveBattleChips(null);
     }
 
     renderCurrentBattle();
@@ -834,7 +889,7 @@ async function startBattle(userA, userB, { bypassCache = false, pushHistory = fa
   } finally {
     if (seq === state.battle.seq) {
       state.battle.inFlightKey = null;
-      dom.battleBtn.disabled = false;
+      dom.battleBtn.removeAttribute('aria-busy');
       dom.battleBtn.textContent = 'Start battle';
     }
   }
@@ -859,6 +914,7 @@ function bindEvents() {
     state.portrait = null;
     updateActiveChips(null);
     dom.usernameInput.value = '';
+    syncInputDecorations();
     dom.heroArg.textContent = 'username';
     dom.cardActions.hidden = true;
     dom.insightsSection.hidden = true;
@@ -926,8 +982,18 @@ function bindEvents() {
   });
 
   dom.usernameInput.addEventListener('input', () => {
+    syncInputDecorations();
     if (!dom.profileInputError.hidden) clearProfileError();
   });
+
+  if (dom.clearUsernameBtn) {
+    dom.clearUsernameBtn.addEventListener('click', () => {
+      dom.usernameInput.value = '';
+      clearProfileError();
+      syncInputDecorations();
+      dom.usernameInput.focus();
+    });
+  }
 
   // Example profile chips
   dom.exampleChips.addEventListener('click', (event) => {
@@ -935,6 +1001,7 @@ function bindEvents() {
     if (!btn) return;
     const username = btn.dataset.exampleUser;
     dom.usernameInput.value = username;
+    syncInputDecorations();
     clearProfileError();
     loadProfile(username, { pushHistory: true });
   });
@@ -959,6 +1026,7 @@ function bindEvents() {
       dom.battleErrorA.textContent = parsedA.error;
       dom.battleErrorA.hidden = false;
       dom.battleUserA.setAttribute('aria-invalid', 'true');
+      if (dom.battleShellA) dom.battleShellA.classList.add('is-invalid');
       hasError = true;
     }
 
@@ -966,6 +1034,7 @@ function bindEvents() {
       dom.battleErrorB.textContent = parsedB.error;
       dom.battleErrorB.hidden = false;
       dom.battleUserB.setAttribute('aria-invalid', 'true');
+      if (dom.battleShellB) dom.battleShellB.classList.add('is-invalid');
       hasError = true;
     }
 
@@ -980,6 +1049,7 @@ function bindEvents() {
       dom.battleFormError.textContent = msg;
       dom.battleFormError.hidden = false;
       dom.battleUserB.setAttribute('aria-invalid', 'true');
+      if (dom.battleShellB) dom.battleShellB.classList.add('is-invalid');
       dom.battleUserB.focus();
       announce(msg);
       return;
@@ -990,24 +1060,57 @@ function bindEvents() {
 
   // Clear battle validation errors immediately as the user edits either input
   dom.battleUserA.addEventListener('input', () => {
+    syncInputDecorations();
     if (!dom.battleErrorA.hidden || !dom.battleFormError.hidden) {
       dom.battleErrorA.textContent = '';
       dom.battleErrorA.hidden = true;
       dom.battleUserA.removeAttribute('aria-invalid');
+      if (dom.battleShellA) dom.battleShellA.classList.remove('is-invalid');
       dom.battleFormError.textContent = '';
       dom.battleFormError.hidden = true;
     }
   });
 
   dom.battleUserB.addEventListener('input', () => {
+    syncInputDecorations();
     if (!dom.battleErrorB.hidden || !dom.battleFormError.hidden) {
       dom.battleErrorB.textContent = '';
       dom.battleErrorB.hidden = true;
       dom.battleUserB.removeAttribute('aria-invalid');
+      if (dom.battleShellB) dom.battleShellB.classList.remove('is-invalid');
       dom.battleFormError.textContent = '';
       dom.battleFormError.hidden = true;
     }
   });
+
+  if (dom.clearBattleA) {
+    dom.clearBattleA.addEventListener('click', () => {
+      dom.battleUserA.value = '';
+      clearBattleErrors();
+      syncInputDecorations();
+      dom.battleUserA.focus();
+    });
+  }
+
+  if (dom.clearBattleB) {
+    dom.clearBattleB.addEventListener('click', () => {
+      dom.battleUserB.value = '';
+      clearBattleErrors();
+      syncInputDecorations();
+      dom.battleUserB.focus();
+    });
+  }
+
+  if (dom.battleSwapBtn) {
+    dom.battleSwapBtn.addEventListener('click', () => {
+      const a = dom.battleUserA.value;
+      dom.battleUserA.value = dom.battleUserB.value;
+      dom.battleUserB.value = a;
+      clearBattleErrors();
+      syncInputDecorations();
+      announce('Swapped Developer A and Developer B.');
+    });
+  }
 
   // Battle example matchup chips
   dom.battleForm.addEventListener('click', (event) => {
@@ -1016,8 +1119,27 @@ function bindEvents() {
     const [uA, uB] = btn.dataset.battlePair.split(',');
     dom.battleUserA.value = uA;
     dom.battleUserB.value = uB;
+    syncInputDecorations();
     clearBattleErrors();
     startBattle(uA, uB, { pushHistory: true });
+  });
+
+  // Keyboard shortcut: press "/" outside form controls to focus active search input
+  document.addEventListener('keydown', (event) => {
+    if (event.key !== '/' || event.metaKey || event.ctrlKey || event.altKey) return;
+    const target = event.target;
+    if (
+      target instanceof HTMLElement &&
+      (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable)
+    ) {
+      return;
+    }
+    event.preventDefault();
+    const input = state.mode === 'battle' ? dom.battleUserA : dom.usernameInput;
+    if (input) {
+      input.focus();
+      input.select();
+    }
   });
 
   // Browser Back / Forward navigation
@@ -1038,6 +1160,7 @@ function applyInitialRouteFromUrl() {
     const [rawA, rawB] = route.battleUsers;
     dom.battleUserA.value = rawA;
     dom.battleUserB.value = rawB;
+    syncInputDecorations();
     clearBattleErrors();
 
     const parsedA = parseUsernameInput(rawA);
@@ -1064,10 +1187,14 @@ function applyInitialRouteFromUrl() {
   if (state.battle.retryControllers.a) state.battle.retryControllers.a.abort();
   if (state.battle.retryControllers.b) state.battle.retryControllers.b.abort();
   state.battle.seq += 1;
+  state.battle.inFlightKey = null;
+  dom.battleBtn.removeAttribute('aria-busy');
+  dom.battleBtn.textContent = 'Start battle';
 
   setMode('profile');
   if (route.user) {
     dom.usernameInput.value = route.user;
+    syncInputDecorations();
     clearProfileError();
     const parsed = parseUsernameInput(route.user);
     if (parsed.ok) {
@@ -1086,6 +1213,7 @@ function applyInitialRouteFromUrl() {
     clearProfileError();
     clearActionFeedback();
     dom.usernameInput.value = '';
+    syncInputDecorations();
     dom.heroArg.textContent = 'username';
     dom.cardActions.hidden = true;
     dom.insightsSection.hidden = true;
@@ -1100,6 +1228,7 @@ function init() {
   renderBattleEmptyState(dom.battleStage);
   bindEvents();
   applyInitialRouteFromUrl();
+  syncInputDecorations();
   setInterval(refreshFreshnessLabel, 30_000);
 }
 

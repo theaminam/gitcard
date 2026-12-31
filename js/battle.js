@@ -31,9 +31,21 @@ export function renderBattleEmptyState(container) {
   const copy = el(
     'p',
     'empty-copy',
-    'Enter two different public GitHub usernames above to compare their stars, followers, public repositories, forks received, primary languages, and overall score side by side.',
+    'Enter two different public GitHub usernames above or pick a sample matchup to compare profiles side by side.',
   );
-  body.append(cmd, copy);
+
+  const list = el('ul', 'empty-bullets');
+  const bullets = [
+    ['6 categories', 'Overall score, total stars, followers, public repos, forks received, and primary languages.'],
+    ['Fair & transparent', 'Owned non-fork repositories only, with clear category leaders and tie handling.'],
+    ['Shareable links', 'Every completed matchup generates a direct ?battle=userA,userB URL.'],
+  ];
+  for (const [label, desc] of bullets) {
+    const li = el('li', 'empty-bullet');
+    li.append(el('span', 'empty-key', `${label}: `), el('span', 'empty-val', desc));
+    list.appendChild(li);
+  }
+  body.append(cmd, copy, list);
 
   const footer = el('div', 'terminal-footer');
   const prompt = el('span', 'terminal-prompt');
@@ -362,15 +374,17 @@ export function renderBattleOutcome(
 
     // Battle actions
     const actions = el('div', 'card-actions battle-actions');
-    const copyBtn = el('button', 'btn btn-primary');
+    const copyBtn = el('button', 'btn btn-primary action-primary');
     copyBtn.type = 'button';
     copyBtn.id = 'battle-copy-link';
+    copyBtn.setAttribute('aria-label', 'Copy shareable battle link');
     copyBtn.append(createIcon('link'), el('span', '', 'Copy battle link'));
     copyBtn.addEventListener('click', onCopyLink);
 
     const refreshBtn = el('button', 'btn btn-secondary');
     refreshBtn.type = 'button';
     refreshBtn.id = 'battle-refresh';
+    refreshBtn.setAttribute('aria-label', 'Refresh both GitHub profiles');
     refreshBtn.append(createIcon('refresh'), el('span', '', 'Refresh both'));
     refreshBtn.addEventListener('click', onRefreshBoth);
 

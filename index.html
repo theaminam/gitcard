@@ -62,9 +62,18 @@
       </nav>
 
       <div class="theme-switcher" role="group" aria-label="Color theme">
-        <button type="button" class="theme-btn" data-theme-choice="midnight" aria-pressed="true" title="Midnight dark charcoal terminal theme">Midnight</button>
-        <button type="button" class="theme-btn" data-theme-choice="paper" aria-pressed="false" title="Paper clean light terminal theme">Paper</button>
-        <button type="button" class="theme-btn" data-theme-choice="aurora" aria-pressed="false" title="Aurora dark terminal theme with violet and teal accents">Aurora</button>
+        <button type="button" class="theme-btn" data-theme-choice="midnight" aria-pressed="true" title="Midnight dark charcoal terminal theme">
+          <span class="theme-swatch theme-swatch-midnight" aria-hidden="true"></span>
+          <span>Midnight</span>
+        </button>
+        <button type="button" class="theme-btn" data-theme-choice="paper" aria-pressed="false" title="Paper clean light terminal theme">
+          <span class="theme-swatch theme-swatch-paper" aria-hidden="true"></span>
+          <span>Paper</span>
+        </button>
+        <button type="button" class="theme-btn" data-theme-choice="aurora" aria-pressed="false" title="Aurora dark terminal theme with violet and teal accents">
+          <span class="theme-swatch theme-swatch-aurora" aria-hidden="true"></span>
+          <span>Aurora</span>
+        </button>
       </div>
     </div>
   </header>
@@ -87,19 +96,27 @@
         <form id="profile-form" class="search-form" novalidate>
           <label class="sr-only" for="username-input">GitHub username or profile URL</label>
           <div class="search-row">
-            <div class="input-shell">
+            <div class="input-shell" id="profile-input-shell">
               <span class="input-prefix" aria-hidden="true">@</span>
               <input
                 id="username-input"
                 name="username"
                 type="text"
                 class="text-input"
-                placeholder="octocat, @torvalds, or github.com/sindresorhus"
+                placeholder="octocat or github.com/octocat"
                 autocomplete="off"
                 autocapitalize="none"
                 spellcheck="false"
                 aria-describedby="profile-input-error"
               >
+              <button
+                type="button"
+                id="clear-username-btn"
+                class="input-clear-btn"
+                aria-label="Clear username"
+                hidden
+              >&times;</button>
+              <kbd class="input-kbd" id="search-kbd-hint" aria-hidden="true">/</kbd>
             </div>
             <button type="submit" id="generate-btn" class="btn btn-primary">Generate card</button>
           </div>
@@ -149,7 +166,7 @@
           <div class="battle-inputs">
             <div class="field-group">
               <label class="field-label" for="battle-user-a">Developer A</label>
-              <div class="input-shell">
+              <div class="input-shell" id="battle-shell-a">
                 <span class="input-prefix" aria-hidden="true">@</span>
                 <input
                   id="battle-user-a"
@@ -162,15 +179,33 @@
                   spellcheck="false"
                   aria-describedby="battle-error-a"
                 >
+                <button
+                  type="button"
+                  id="clear-battle-a"
+                  class="input-clear-btn"
+                  aria-label="Clear Developer A"
+                  hidden
+                >&times;</button>
               </div>
               <p id="battle-error-a" class="form-error" role="alert" hidden></p>
             </div>
 
-            <div class="battle-form-vs" aria-hidden="true">VS</div>
+            <div class="battle-form-vs">
+              <button
+                type="button"
+                id="battle-swap-btn"
+                class="battle-swap-btn"
+                aria-label="Swap Developer A and Developer B"
+                title="Swap developers"
+              >
+                <span aria-hidden="true">&#8644;</span>
+                <span class="battle-swap-label">vs</span>
+              </button>
+            </div>
 
             <div class="field-group">
               <label class="field-label" for="battle-user-b">Developer B</label>
-              <div class="input-shell">
+              <div class="input-shell" id="battle-shell-b">
                 <span class="input-prefix" aria-hidden="true">@</span>
                 <input
                   id="battle-user-b"
@@ -183,6 +218,13 @@
                   spellcheck="false"
                   aria-describedby="battle-error-b"
                 >
+                <button
+                  type="button"
+                  id="clear-battle-b"
+                  class="input-clear-btn"
+                  aria-label="Clear Developer B"
+                  hidden
+                >&times;</button>
               </div>
               <p id="battle-error-b" class="form-error" role="alert" hidden></p>
             </div>
