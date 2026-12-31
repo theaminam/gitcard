@@ -379,14 +379,24 @@ export function drawProfileCardToCanvas(canvas, profile, portrait, themeName = '
 
   const resolvedPortrait = portrait || buildFallbackPortrait(profile.name, profile.login);
   const asciiLines = renderAsciiLines(resolvedPortrait, { isLightTheme: theme.isLight });
+  const cols = asciiLines[0]?.length || 44;
 
-  ctx.font = `500 13.5px ${MONO_FONT}`;
+  // Dynamically calibrate monospace font size so the 2:1 ASCII grid fills the 336x336 frame cleanly with zero line overlap
+  const maxInner = asciiBoxW - 28; // 308px usable square
+  const baseFontPx = 11.2;
+  ctx.font = `500 ${baseFontPx}px ${MONO_FONT}`;
+  const measuredRowW = ctx.measureText('M'.repeat(cols)).width || 1;
+  const fittedFontPx = Math.min(13, Math.max(9.5, baseFontPx * (maxInner / measuredRowW)));
+  ctx.font = `500 ${fittedFontPx.toFixed(2)}px ${MONO_FONT}`;
   ctx.fillStyle = theme.ascii;
-  const sampleW = ctx.measureText('M'.repeat(34)).width;
-  const asciiStartX = asciiBoxX + Math.max(12, Math.floor((asciiBoxW - sampleW) / 2));
-  const asciiLineH = 16.5;
+
+  const actualRowW = ctx.measureText('M'.repeat(cols)).width;
+  const asciiStartX = asciiBoxX + Math.floor((asciiBoxW - actualRowW) / 2);
+  // Ensure line height stays >= 1.18x font size so dense glyphs (@) never collide vertically while preserving square balance
+  const idealSquareLineH = asciiLines.length > 0 ? actualRowW / asciiLines.length : fittedFontPx * 1.18;
+  const asciiLineH = Math.min(maxInner / Math.max(1, asciiLines.length), Math.max(fittedFontPx * 1.18, idealSquareLineH));
   const totalAsciiH = asciiLines.length * asciiLineH;
-  const asciiStartY = asciiBoxY + Math.floor((asciiBoxH - totalAsciiH) / 2) + 13;
+  const asciiStartY = asciiBoxY + Math.floor((asciiBoxH - totalAsciiH) / 2) + fittedFontPx * 0.85;
 
   for (let i = 0; i < asciiLines.length; i += 1) {
     ctx.fillText(asciiLines[i], asciiStartX, asciiStartY + i * asciiLineH);
@@ -643,34 +653,37 @@ export function drawProfileCardToCanvas(canvas, profile, portrait, themeName = '
     ctx.fillText('No primary language data in owned non-fork repositories.', innerX, langY + 64);
   }
 
-  // 9. Terminal prompt footer & GitCard credit (y = 1218..1302)
+  // 9. Static terminal statusline footer & GitCard credit (y = 1222..1302)
   ctx.fillStyle = theme.divider;
   ctx.fillRect(winX, 1222, winW, 1.5);
 
   const footY = 1268;
-  ctx.font = `600 20px ${MONO_FONT}`;
-  ctx.fillStyle = theme.accent;
-  ctx.fillText('$', innerX, footY);
+  // Flat static status dot
+  ctx.beginPath();
+  ctx.arc(innerX + 6, footY - 6, 5, 0, Math.PI * 2);
+  ctx.fillStyle = theme.matcha;
+  ctx.fill();
 
+  ctx.font = `700 15px ${MONO_FONT}`;
   ctx.fillStyle = theme.text;
-  const cmdStr = truncateLineToWidth(ctx, `gitcard ${profile.login}`, 430);
-  ctx.fillText(cmdStr, innerX + 22, footY);
-  const cmdW = ctx.measureText(cmdStr).width;
+  ctx.fillText('SNAPSHOT', innerX + 20, footY - 1);
+  const tagW = ctx.measureText('SNAPSHOT').width;
 
-  // Solid terminal block cursor
-  ctx.fillStyle = theme.accentSolid;
-  ctx.fillRect(innerX + 28 + cmdW, footY - 17, 11, 20);
+  ctx.font = `500 17px ${MONO_FONT}`;
+  ctx.fillStyle = theme.muted;
+  const handleMeta = truncateLineToWidth(ctx, `·  @${profile.login}`, 360);
+  ctx.fillText(handleMeta, innerX + 30 + tagW, footY - 1);
 
   // Right credit with mini brand mark
   ctx.font = `500 17px ${MONO_FONT}`;
   ctx.fillStyle = theme.muted;
   ctx.textAlign = 'right';
   const creditText = 'GitCard · Public GitHub Data';
-  ctx.fillText(creditText, innerX + innerW, footY);
+  ctx.fillText(creditText, innerX + innerW, footY - 1);
   const creditW = ctx.measureText(creditText).width;
   ctx.textAlign = 'left';
 
-  drawGitCardMark(ctx, innerX + innerW - creditW - 34, footY - 19, 24);
+  drawGitCardMark(ctx, innerX + innerW - creditW - 34, footY - 20, 24);
 }
 
 /**

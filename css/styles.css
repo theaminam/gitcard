@@ -583,12 +583,18 @@ input {
 
 .btn[aria-busy="true"]::before {
   content: "";
-  width: 7px;
-  height: 12px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
   background-color: currentColor;
   display: inline-block;
   flex-shrink: 0;
-  animation: blink-cursor 0.85s steps(1, end) infinite;
+  animation: busy-pulse 0.9s ease-in-out infinite alternate;
+}
+
+@keyframes busy-pulse {
+  from { opacity: 0.35; }
+  to { opacity: 1; }
 }
 
 .btn.is-copied {
@@ -883,7 +889,7 @@ input {
   display: flex;
   justify-content: center;
   align-items: center;
-  padding: var(--space-2) var(--space-3);
+  padding: var(--space-3);
   background-color: var(--surface-alt);
   border: 1px solid var(--divider);
   border-radius: var(--radius-md);
@@ -894,12 +900,14 @@ input {
 .ascii-art {
   margin: 0;
   font-family: var(--font-mono);
-  font-size: 7.4px;
-  line-height: 1.22;
-  letter-spacing: 0.02em;
+  font-size: 6.4px;
+  line-height: 1.16;
+  letter-spacing: 0.01em;
   color: var(--ascii-color);
   white-space: pre;
   user-select: none;
+  font-variant-ligatures: none;
+  text-rendering: geometricPrecision;
 }
 
 .terminal-info {
@@ -1222,50 +1230,80 @@ input {
   font-variant-numeric: tabular-nums;
 }
 
-/* Terminal Prompt Footer */
+/* Static Terminal Statusline Footer (clearly non-interactive metadata) */
 
-.terminal-footer {
+.terminal-statusline {
   display: flex;
   align-items: center;
   justify-content: space-between;
   flex-wrap: wrap;
-  gap: var(--space-2) var(--space-3);
+  gap: var(--space-2) var(--space-4);
   padding: var(--space-3) var(--space-4);
-  background-color: var(--bar-bg);
+  background-color: transparent;
   border-top: 1px solid var(--divider);
   font-family: var(--font-mono);
-  font-size: 0.8rem;
+  font-size: 0.75rem;
+  color: var(--text-muted);
+  cursor: default;
 }
 
-.terminal-prompt {
+.statusline-meta {
   display: inline-flex;
   align-items: center;
-  gap: 0.6ch;
-  color: var(--text-primary);
+  gap: 7px;
   min-width: 0;
   max-width: 100%;
+  user-select: none;
 }
 
-.terminal-prompt-cmd {
+.status-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  display: inline-block;
+}
+
+.status-dot.is-ready {
+  background-color: var(--matcha);
+}
+
+.status-dot.is-idle {
+  background-color: transparent;
+  border: 1.5px solid var(--text-muted);
+}
+
+.status-dot.is-loading {
+  background-color: var(--gold);
+  animation: busy-pulse 0.9s ease-in-out infinite alternate;
+}
+
+.statusline-tag {
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  color: var(--text-primary);
+  white-space: nowrap;
+}
+
+.statusline-sep {
+  color: var(--border);
+  flex-shrink: 0;
+}
+
+.statusline-detail {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  color: var(--text-muted);
 }
 
-.cursor-block {
-  display: inline-block;
-  width: 0.58em;
-  height: 1.05em;
-  background-color: var(--accent-graphic);
-  vertical-align: -0.15em;
-  flex-shrink: 0;
-  animation: blink-cursor 1.05s steps(1, end) infinite;
-}
-
-@keyframes blink-cursor {
-  0%, 49% { opacity: 1; }
-  50%, 100% { opacity: 0; }
+.statusline-source {
+  font-size: 0.72rem;
+  color: var(--text-muted);
+  user-select: none;
+  white-space: nowrap;
 }
 
 .terminal-freshness {
@@ -1273,19 +1311,19 @@ input {
   align-items: center;
   gap: var(--space-2);
   color: var(--text-muted);
-  font-size: 0.78rem;
+  font-size: 0.75rem;
 }
 
 .inline-refresh-btn {
   min-height: 44px;
   min-width: 44px;
-  margin-block: -10px;
+  margin-block: -12px;
   border: 0;
   background: transparent;
   padding: 0 8px;
   color: var(--label-color);
   font-family: var(--font-mono);
-  font-size: 0.78rem;
+  font-size: 0.75rem;
   text-decoration: underline;
   text-underline-offset: 2px;
   cursor: pointer;
@@ -1876,13 +1914,16 @@ input {
 }
 
 .ascii-art-compact {
-  font-size: 7px;
-  line-height: 1.18;
+  font-size: 5.4px;
+  line-height: 1.16;
+  letter-spacing: 0.01em;
   padding: var(--space-2);
   background-color: var(--surface-alt);
   border: 1px solid var(--divider);
   border-radius: var(--radius-sm);
   flex-shrink: 0;
+  font-variant-ligatures: none;
+  text-rendering: geometricPrecision;
 }
 
 .battle-card-id {
@@ -2136,7 +2177,7 @@ input {
   }
 
   .ascii-art {
-    font-size: 8.4px;
+    font-size: 7.4px;
   }
 
   .battle-table th,
@@ -2169,7 +2210,7 @@ input {
   }
 
   .ascii-art {
-    font-size: 9.4px;
+    font-size: 8px;
   }
 
   .stat-grid {
@@ -2243,9 +2284,8 @@ input {
     padding: var(--space-4) var(--space-5);
   }
 
-  .terminal-footer {
+  .terminal-statusline {
     padding: var(--space-3) var(--space-5);
-    font-size: 0.8125rem;
   }
 
   .terminal-empty-body,
@@ -2407,13 +2447,13 @@ input {
   }
 
   .ascii-art {
-    font-size: 10px;
-    line-height: 1.24;
+    font-size: 8.2px;
+    line-height: 1.16;
   }
 
   .skeleton-ascii {
     width: 224px;
-    height: 234px;
+    height: 224px;
     margin-inline: 0;
   }
 
@@ -2429,7 +2469,7 @@ input {
     padding: var(--space-4) var(--space-6) var(--space-5);
   }
 
-  .terminal-footer {
+  .terminal-statusline {
     padding: var(--space-3) var(--space-6);
   }
 
@@ -2479,7 +2519,7 @@ input {
   }
 
   .ascii-art {
-    font-size: 10.5px;
+    font-size: 8.8px;
   }
 
   .battle-arena {
@@ -2495,7 +2535,7 @@ input {
   }
 
   .ascii-art-compact {
-    font-size: 6px;
+    font-size: 4.8px;
   }
 
   .battle-table {
@@ -2515,7 +2555,7 @@ input {
   }
 
   .ascii-art-compact {
-    font-size: 6.5px;
+    font-size: 5.2px;
   }
 
   .insights-grid {
@@ -2548,7 +2588,7 @@ input {
   }
 
   .ascii-art {
-    font-size: 11.4px;
+    font-size: 9.6px;
   }
 
   .profile-name {
@@ -2568,7 +2608,7 @@ input {
     padding: var(--space-5) 36px;
   }
 
-  .terminal-footer {
+  .terminal-statusline {
     padding: var(--space-3) 36px;
   }
 
@@ -2577,7 +2617,7 @@ input {
   }
 
   .ascii-art-compact {
-    font-size: 7.2px;
+    font-size: 5.8px;
   }
 }
 
@@ -2596,7 +2636,7 @@ input {
     transition-duration: 0.001ms !important;
   }
 
-  .cursor-block,
+  .status-dot.is-loading,
   .btn[aria-busy="true"]::before {
     animation: none;
     opacity: 1;

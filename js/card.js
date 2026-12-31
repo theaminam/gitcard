@@ -199,14 +199,20 @@ export function renderEmptyState(container) {
 
   body.append(cmdLine, intro, list);
 
-  const footer = el('div', 'terminal-footer');
-  const prompt = el('span', 'terminal-prompt');
-  prompt.append(
-    el('span', 'prompt-dollar', '$'),
-    el('span', '', 'waiting for username'),
-    el('span', 'cursor-block'),
+  const footer = el('footer', 'terminal-statusline');
+  const statusLeft = el('div', 'statusline-meta');
+  const idleDot = el('span', 'status-dot is-idle');
+  idleDot.setAttribute('aria-hidden', 'true');
+  const sep = el('span', 'statusline-sep', '·');
+  sep.setAttribute('aria-hidden', 'true');
+  statusLeft.append(
+    idleDot,
+    el('span', 'statusline-tag', 'STANDBY'),
+    sep,
+    el('span', 'statusline-detail', 'Enter a GitHub username above'),
   );
-  footer.appendChild(prompt);
+  const statusRight = el('span', 'statusline-source', 'Public GitHub REST API');
+  footer.append(statusLeft, statusRight);
 
   card.append(body, footer);
   container.appendChild(card);
@@ -251,14 +257,19 @@ export function renderSkeletonCard(container, username = '') {
     el('div', 'skeleton-block skeleton-bar'),
   );
 
-  const footer = el('div', 'terminal-footer');
-  const prompt = el('span', 'terminal-prompt');
-  prompt.append(
-    el('span', 'prompt-dollar', '$'),
-    el('span', '', `fetching ${username || 'profile'} from api.github.com...`),
-    el('span', 'cursor-block'),
+  const footer = el('footer', 'terminal-statusline');
+  const statusLeft = el('div', 'statusline-meta');
+  const loadDot = el('span', 'status-dot is-loading');
+  loadDot.setAttribute('aria-hidden', 'true');
+  const sep = el('span', 'statusline-sep', '·');
+  sep.setAttribute('aria-hidden', 'true');
+  statusLeft.append(
+    loadDot,
+    el('span', 'statusline-tag', 'SYNCING'),
+    sep,
+    el('span', 'statusline-detail', `Fetching @${username || 'profile'} from api.github.com`),
   );
-  footer.appendChild(prompt);
+  footer.appendChild(statusLeft);
 
   card.append(body, langBlock, footer);
   container.appendChild(card);
@@ -568,13 +579,18 @@ export function renderProfileCard(
     );
   }
 
-  // Terminal prompt footer with cache freshness timestamp
-  const footer = el('div', 'terminal-footer');
-  const prompt = el('span', 'terminal-prompt');
-  prompt.append(
-    el('span', 'prompt-dollar', '$'),
-    el('span', 'terminal-prompt-cmd', `gitcard ${profile.login}`),
-    el('span', 'cursor-block'),
+  // Static terminal statusline footer with data source & cache freshness
+  const footer = el('footer', 'terminal-statusline');
+  const statusLeft = el('div', 'statusline-meta');
+  const statusDot = el('span', 'status-dot is-ready');
+  statusDot.setAttribute('aria-hidden', 'true');
+  const sep = el('span', 'statusline-sep', '·');
+  sep.setAttribute('aria-hidden', 'true');
+  statusLeft.append(
+    statusDot,
+    el('span', 'statusline-tag', 'SNAPSHOT'),
+    sep,
+    el('span', 'statusline-detail', 'Public GitHub API'),
   );
 
   const freshness = el('div', 'terminal-freshness');
@@ -597,7 +613,7 @@ export function renderProfileCard(
     freshness.appendChild(miniRefresh);
   }
 
-  footer.append(prompt, freshness);
+  footer.append(statusLeft, freshness);
   card.append(body, langSection, footer);
   container.appendChild(card);
 }

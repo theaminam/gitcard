@@ -47,14 +47,20 @@ export function renderBattleEmptyState(container) {
   }
   body.append(cmd, copy, list);
 
-  const footer = el('div', 'terminal-footer');
-  const prompt = el('span', 'terminal-prompt');
-  prompt.append(
-    el('span', 'prompt-dollar', '$'),
-    el('span', '', 'ready for matchup'),
-    el('span', 'cursor-block'),
+  const footer = el('footer', 'terminal-statusline');
+  const statusLeft = el('div', 'statusline-meta');
+  const statusDot = el('span', 'status-dot is-idle');
+  statusDot.setAttribute('aria-hidden', 'true');
+  const sep = el('span', 'statusline-sep', '·');
+  sep.setAttribute('aria-hidden', 'true');
+  statusLeft.append(
+    statusDot,
+    el('span', 'statusline-tag', 'STANDBY'),
+    sep,
+    el('span', 'statusline-detail', 'Enter two usernames above'),
   );
-  footer.appendChild(prompt);
+  const statusRight = el('span', 'statusline-source', 'Public GitHub REST API');
+  footer.append(statusLeft, statusRight);
 
   card.append(body, footer);
   container.appendChild(card);
