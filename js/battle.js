@@ -4,8 +4,8 @@
  * announcement, and a 6-row comparison table without relying on color alone.
  */
 
-import { renderAsciiLines } from './ascii.js';
-import { createIcon, createTerminalTopBar, el } from './card.js';
+import { getAdaptiveAsciiDimensions, renderAsciiLines } from './ascii.js';
+import { createIcon, createNeofetchReportFooter, createTerminalTopBar, el } from './card.js';
 import {
   formatCompactNumber,
   formatExactNumber,
@@ -47,20 +47,10 @@ export function renderBattleEmptyState(container) {
   }
   body.append(cmd, copy, list);
 
-  const footer = el('footer', 'terminal-statusline');
-  const statusLeft = el('div', 'statusline-meta');
-  const statusDot = el('span', 'status-dot is-idle');
-  statusDot.setAttribute('aria-hidden', 'true');
-  const sep = el('span', 'statusline-sep', '·');
-  sep.setAttribute('aria-hidden', 'true');
-  statusLeft.append(
-    statusDot,
-    el('span', 'statusline-tag', 'STANDBY'),
-    sep,
-    el('span', 'statusline-detail', 'Enter two usernames above'),
-  );
-  const statusRight = el('span', 'statusline-source', 'Public GitHub REST API');
-  footer.append(statusLeft, statusRight);
+  const footer = createNeofetchReportFooter([
+    { label: 'METRICS', value: '6 public stats' },
+    { label: 'ACCESS', value: 'No token needed' },
+  ]);
 
   card.append(body, footer);
   container.appendChild(card);
@@ -117,9 +107,19 @@ function renderCompactBattleCard(profile, portrait, { isLightTheme, statusLabel,
 
   const topRow = el('div', 'battle-card-top');
   const asciiPre = el('pre', 'ascii-art ascii-art-compact');
+  const dims = getAdaptiveAsciiDimensions(
+    typeof window !== 'undefined' ? window.innerWidth : 1280,
+    { compact: true },
+  );
+  asciiPre.dataset.asciiCols = String(dims.cols);
+  asciiPre.dataset.asciiRows = String(dims.rows);
   asciiPre.setAttribute('role', 'img');
   asciiPre.setAttribute('aria-label', `ASCII portrait of ${profile.login}`);
-  asciiPre.textContent = renderAsciiLines(portrait, { isLightTheme }).join('\n');
+  asciiPre.textContent = renderAsciiLines(portrait, {
+    isLightTheme,
+    cols: dims.cols,
+    rows: dims.rows,
+  }).join('\n');
 
   const idInfo = el('div', 'battle-card-id');
   const nameEl = el('h3', 'battle-name', truncateText(profile.name, 30));

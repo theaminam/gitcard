@@ -900,9 +900,9 @@ input {
 .ascii-art {
   margin: 0;
   font-family: var(--font-mono);
-  font-size: 6.4px;
-  line-height: 1.16;
-  letter-spacing: 0.01em;
+  font-size: 7.2px;
+  line-height: 1.15;
+  letter-spacing: 0;
   color: var(--ascii-color);
   white-space: pre;
   user-select: none;
@@ -1230,107 +1230,74 @@ input {
   font-variant-numeric: tabular-nums;
 }
 
-/* Static Terminal Statusline Footer (clearly non-interactive metadata) */
+/* Static Neofetch Report Footer (inset dashed divider + palette swatches + read-only metadata) */
 
-.terminal-statusline {
+.terminal-report-footer {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: var(--space-2) var(--space-4);
-  padding: var(--space-3) var(--space-4);
-  background-color: transparent;
-  border-top: 1px solid var(--divider);
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-3);
+  margin: 0 var(--space-4) var(--space-4);
+  padding-top: var(--space-3);
+  background: transparent;
+  border-top: 1px dashed var(--divider);
   font-family: var(--font-mono);
-  font-size: 0.75rem;
+  font-size: 0.72rem;
   color: var(--text-muted);
   cursor: default;
-}
-
-.statusline-meta {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  min-width: 0;
-  max-width: 100%;
   user-select: none;
 }
 
-.status-dot {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
+.neofetch-swatches {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
   flex-shrink: 0;
+}
+
+.nf-swatch {
+  width: 14px;
+  height: 10px;
+  border-radius: 2px;
+  border: 1px solid var(--divider);
   display: inline-block;
 }
 
-.status-dot.is-ready {
-  background-color: var(--matcha);
+.nf-swatch-1 { background-color: var(--bar-bg); }
+.nf-swatch-2 { background-color: var(--border); }
+.nf-swatch-3 { background-color: var(--accent-graphic); }
+.nf-swatch-4 { background-color: var(--gold); }
+.nf-swatch-5 { background-color: var(--matcha); }
+.nf-swatch-6 { background-color: var(--label-color); }
+.nf-swatch-7 { background-color: var(--text-muted); }
+.nf-swatch-8 { background-color: var(--text-primary); }
+
+.report-meta {
+  margin: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-4);
 }
 
-.status-dot.is-idle {
-  background-color: transparent;
-  border: 1.5px solid var(--text-muted);
+.report-meta-item {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  min-width: 0;
 }
 
-.status-dot.is-loading {
-  background-color: var(--gold);
-  animation: busy-pulse 0.9s ease-in-out infinite alternate;
-}
-
-.statusline-tag {
-  font-size: 0.7rem;
+.report-meta-key {
+  font-size: 0.68rem;
   font-weight: 700;
   letter-spacing: 0.06em;
-  color: var(--text-primary);
-  white-space: nowrap;
-}
-
-.statusline-sep {
-  color: var(--border);
-  flex-shrink: 0;
-}
-
-.statusline-detail {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  color: var(--text-muted);
-}
-
-.statusline-source {
-  font-size: 0.72rem;
-  color: var(--text-muted);
-  user-select: none;
-  white-space: nowrap;
-}
-
-.terminal-freshness {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
-  color: var(--text-muted);
-  font-size: 0.75rem;
-}
-
-.inline-refresh-btn {
-  min-height: 44px;
-  min-width: 44px;
-  margin-block: -12px;
-  border: 0;
-  background: transparent;
-  padding: 0 8px;
   color: var(--label-color);
-  font-family: var(--font-mono);
-  font-size: 0.75rem;
-  text-decoration: underline;
-  text-underline-offset: 2px;
-  cursor: pointer;
 }
 
-.inline-refresh-btn:hover {
-  color: var(--accent-text);
+.report-meta-val {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 0.74rem;
 }
 
 /* Fast skippable line-by-line terminal reveal (< 0.75s total) */
@@ -1914,9 +1881,9 @@ input {
 }
 
 .ascii-art-compact {
-  font-size: 5.4px;
-  line-height: 1.16;
-  letter-spacing: 0.01em;
+  font-size: 6px;
+  line-height: 1.15;
+  letter-spacing: 0;
   padding: var(--space-2);
   background-color: var(--surface-alt);
   border: 1px solid var(--divider);
@@ -2177,7 +2144,7 @@ input {
   }
 
   .ascii-art {
-    font-size: 7.4px;
+    font-size: 7.2px;
   }
 
   .battle-table th,
@@ -2210,7 +2177,13 @@ input {
   }
 
   .ascii-art {
-    font-size: 8px;
+    font-size: 7.6px;
+  }
+
+  .terminal-report-footer {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
   }
 
   .stat-grid {
@@ -2284,8 +2257,8 @@ input {
     padding: var(--space-4) var(--space-5);
   }
 
-  .terminal-statusline {
-    padding: var(--space-3) var(--space-5);
+  .terminal-report-footer {
+    margin: 0 var(--space-5) var(--space-4);
   }
 
   .terminal-empty-body,
@@ -2447,13 +2420,13 @@ input {
   }
 
   .ascii-art {
-    font-size: 8.2px;
-    line-height: 1.16;
+    font-size: 7.4px;
+    line-height: 1.15;
   }
 
   .skeleton-ascii {
-    width: 224px;
-    height: 224px;
+    width: 248px;
+    height: 248px;
     margin-inline: 0;
   }
 
@@ -2469,8 +2442,9 @@ input {
     padding: var(--space-4) var(--space-6) var(--space-5);
   }
 
-  .terminal-statusline {
-    padding: var(--space-3) var(--space-6);
+  .terminal-report-footer {
+    margin: 0 var(--space-6) var(--space-5);
+    padding-top: var(--space-4);
   }
 
   .insights-section {
@@ -2519,7 +2493,7 @@ input {
   }
 
   .ascii-art {
-    font-size: 8.8px;
+    font-size: 7.5px;
   }
 
   .battle-arena {
@@ -2535,7 +2509,7 @@ input {
   }
 
   .ascii-art-compact {
-    font-size: 4.8px;
+    font-size: 5.4px;
   }
 
   .battle-table {
@@ -2555,7 +2529,7 @@ input {
   }
 
   .ascii-art-compact {
-    font-size: 5.2px;
+    font-size: 5.6px;
   }
 
   .insights-grid {
@@ -2588,7 +2562,7 @@ input {
   }
 
   .ascii-art {
-    font-size: 9.6px;
+    font-size: 7.8px;
   }
 
   .profile-name {
@@ -2608,8 +2582,8 @@ input {
     padding: var(--space-5) 36px;
   }
 
-  .terminal-statusline {
-    padding: var(--space-3) 36px;
+  .terminal-report-footer {
+    margin: 0 36px var(--space-5);
   }
 
   .battle-card-body {
@@ -2617,7 +2591,7 @@ input {
   }
 
   .ascii-art-compact {
-    font-size: 5.8px;
+    font-size: 6.2px;
   }
 }
 
@@ -2636,7 +2610,6 @@ input {
     transition-duration: 0.001ms !important;
   }
 
-  .status-dot.is-loading,
   .btn[aria-busy="true"]::before {
     animation: none;
     opacity: 1;

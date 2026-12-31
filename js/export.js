@@ -5,7 +5,13 @@
  * hand-drawn GitCard terminal logo mark, and zero DOM screenshot dependencies.
  */
 
-import { buildFallbackPortrait, generateAsciiPortrait, renderAsciiLines } from './ascii.js';
+import {
+  ASCII_COLS,
+  ASCII_ROWS,
+  buildFallbackPortrait,
+  generateAsciiPortrait,
+  renderAsciiLines,
+} from './ascii.js';
 import { formatCompactNumber } from './utils.js';
 
 export const EXPORT_WIDTH = 1080;
@@ -377,24 +383,32 @@ export function drawProfileCardToCanvas(canvas, profile, portrait, themeName = '
 
   fillRoundedRect(ctx, asciiBoxX, asciiBoxY, asciiBoxW, asciiBoxH, 10, theme.surfaceAlt, theme.divider, 1.5);
 
-  const resolvedPortrait = portrait || buildFallbackPortrait(profile.name, profile.login);
-  const asciiLines = renderAsciiLines(resolvedPortrait, { isLightTheme: theme.isLight });
-  const cols = asciiLines[0]?.length || 44;
+  const resolvedPortrait =
+    portrait || buildFallbackPortrait(profile.name, profile.login, ASCII_COLS, ASCII_ROWS);
+  const asciiLines = renderAsciiLines(resolvedPortrait, {
+    isLightTheme: theme.isLight,
+    cols: ASCII_COLS,
+    rows: ASCII_ROWS,
+  });
+  const cols = asciiLines[0]?.length || ASCII_COLS;
 
   // Dynamically calibrate monospace font size so the 2:1 ASCII grid fills the 336x336 frame cleanly with zero line overlap
-  const maxInner = asciiBoxW - 28; // 308px usable square
-  const baseFontPx = 11.2;
+  const maxInner = asciiBoxW - 24; // 312px usable square
+  const baseFontPx = 10;
   ctx.font = `500 ${baseFontPx}px ${MONO_FONT}`;
   const measuredRowW = ctx.measureText('M'.repeat(cols)).width || 1;
-  const fittedFontPx = Math.min(13, Math.max(9.5, baseFontPx * (maxInner / measuredRowW)));
+  const fittedFontPx = Math.min(12.5, Math.max(7.8, baseFontPx * (maxInner / measuredRowW)));
   ctx.font = `500 ${fittedFontPx.toFixed(2)}px ${MONO_FONT}`;
   ctx.fillStyle = theme.ascii;
 
   const actualRowW = ctx.measureText('M'.repeat(cols)).width;
   const asciiStartX = asciiBoxX + Math.floor((asciiBoxW - actualRowW) / 2);
-  // Ensure line height stays >= 1.18x font size so dense glyphs (@) never collide vertically while preserving square balance
-  const idealSquareLineH = asciiLines.length > 0 ? actualRowW / asciiLines.length : fittedFontPx * 1.18;
-  const asciiLineH = Math.min(maxInner / Math.max(1, asciiLines.length), Math.max(fittedFontPx * 1.18, idealSquareLineH));
+  // Keep vertical rhythm >= 1.15x font size for crisp line separation while maintaining true square proportions
+  const idealSquareLineH = asciiLines.length > 0 ? actualRowW / asciiLines.length : fittedFontPx * 1.16;
+  const asciiLineH = Math.min(
+    maxInner / Math.max(1, asciiLines.length),
+    Math.max(fittedFontPx * 1.15, idealSquareLineH),
+  );
   const totalAsciiH = asciiLines.length * asciiLineH;
   const asciiStartY = asciiBoxY + Math.floor((asciiBoxH - totalAsciiH) / 2) + fittedFontPx * 0.85;
 
@@ -653,26 +667,36 @@ export function drawProfileCardToCanvas(canvas, profile, portrait, themeName = '
     ctx.fillText('No primary language data in owned non-fork repositories.', innerX, langY + 64);
   }
 
-  // 9. Static terminal statusline footer & GitCard credit (y = 1222..1302)
-  ctx.fillStyle = theme.divider;
-  ctx.fillRect(winX, 1222, winW, 1.5);
+  // 9. Static Neofetch report footer: iconic theme palette swatches + GitCard credit (y = 1222..1302)
+  ctx.save();
+  ctx.setLineDash([6, 6]);
+  ctx.strokeStyle = theme.divider;
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.moveTo(innerX, 1226);
+  ctx.lineTo(innerX + innerW, 1226);
+  ctx.stroke();
+  ctx.restore();
 
   const footY = 1268;
-  // Flat static status dot
-  ctx.beginPath();
-  ctx.arc(innerX + 6, footY - 6, 5, 0, Math.PI * 2);
-  ctx.fillStyle = theme.matcha;
-  ctx.fill();
-
-  ctx.font = `700 15px ${MONO_FONT}`;
-  ctx.fillStyle = theme.text;
-  ctx.fillText('SNAPSHOT', innerX + 20, footY - 1);
-  const tagW = ctx.measureText('SNAPSHOT').width;
-
-  ctx.font = `500 17px ${MONO_FONT}`;
-  ctx.fillStyle = theme.muted;
-  const handleMeta = truncateLineToWidth(ctx, `·  @${profile.login}`, 360);
-  ctx.fillText(handleMeta, innerX + 30 + tagW, footY - 1);
+  // 8 flat Neofetch theme palette swatch blocks (unmistakably static report signature)
+  const paletteBlocks = [
+    theme.barBg,
+    theme.border,
+    theme.accentSolid,
+    theme.gold,
+    theme.matcha,
+    theme.label,
+    theme.muted,
+    theme.text,
+  ];
+  const swW = 20;
+  const swH = 14;
+  const swGap = 5;
+  for (let i = 0; i < paletteBlocks.length; i += 1) {
+    const sx = innerX + i * (swW + swGap);
+    fillRoundedRect(ctx, sx, footY - 13, swW, swH, 2, paletteBlocks[i], theme.divider, 1);
+  }
 
   // Right credit with mini brand mark
   ctx.font = `500 17px ${MONO_FONT}`;

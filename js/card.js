@@ -4,7 +4,7 @@
  * All untrusted GitHub API text is inserted strictly via textContent.
  */
 
-import { renderAsciiLines } from './ascii.js';
+import { getAdaptiveAsciiDimensions, renderAsciiLines } from './ascii.js';
 import {
   formatCompactNumber,
   formatExactNumber,
@@ -162,6 +162,41 @@ export function createTerminalTopBar(titleText, rightNode = null) {
 }
 
 /**
+ * Build the iconic Neofetch static 8-block terminal color palette strip
+ * paired with read-only key/value report metadata (zero input cues, zero underlines).
+ * @param {Array<{ label: string, value: string, title?: string, className?: string, dataset?: Record<string, string> }>} metaEntries
+ */
+export function createNeofetchReportFooter(metaEntries = []) {
+  const footer = el('footer', 'terminal-report-footer');
+  footer.setAttribute('aria-label', 'Terminal report metadata');
+
+  // Authentic Neofetch signature: 8 flat terminal palette swatches
+  const swatches = el('div', 'neofetch-swatches');
+  swatches.setAttribute('aria-hidden', 'true');
+  for (let i = 1; i <= 8; i += 1) {
+    swatches.appendChild(el('span', `nf-swatch nf-swatch-${i}`));
+  }
+
+  const metaList = el('dl', 'report-meta');
+  for (const entry of metaEntries) {
+    const item = el('div', 'report-meta-item');
+    item.appendChild(el('dt', 'report-meta-key', entry.label));
+    const dd = el('dd', `report-meta-val${entry.className ? ` ${entry.className}` : ''}`, entry.value);
+    if (entry.title) dd.title = entry.title;
+    if (entry.dataset) {
+      for (const [k, v] of Object.entries(entry.dataset)) {
+        dd.dataset[k] = v;
+      }
+    }
+    item.appendChild(dd);
+    metaList.appendChild(item);
+  }
+
+  footer.append(swatches, metaList);
+  return footer;
+}
+
+/**
  * Render the calm initial empty state (no API call, no invented stats).
  */
 export function renderEmptyState(container) {
@@ -181,7 +216,7 @@ export function renderEmptyState(container) {
   const intro = el(
     'p',
     'empty-copy',
-    'Enter any public GitHub username above or pick an example chip to generate a terminal developer card.',
+    'Generate a shareable terminal developer card using the username field above or pick an example profile.',
   );
 
   const list = el('ul', 'empty-bullets');
@@ -199,20 +234,10 @@ export function renderEmptyState(container) {
 
   body.append(cmdLine, intro, list);
 
-  const footer = el('footer', 'terminal-statusline');
-  const statusLeft = el('div', 'statusline-meta');
-  const idleDot = el('span', 'status-dot is-idle');
-  idleDot.setAttribute('aria-hidden', 'true');
-  const sep = el('span', 'statusline-sep', '·');
-  sep.setAttribute('aria-hidden', 'true');
-  statusLeft.append(
-    idleDot,
-    el('span', 'statusline-tag', 'STANDBY'),
-    sep,
-    el('span', 'statusline-detail', 'Enter a GitHub username above'),
-  );
-  const statusRight = el('span', 'statusline-source', 'Public GitHub REST API');
-  footer.append(statusLeft, statusRight);
+  const footer = createNeofetchReportFooter([
+    { label: 'DATA', value: 'Public GitHub REST' },
+    { label: 'ACCESS', value: 'No token needed' },
+  ]);
 
   card.append(body, footer);
   container.appendChild(card);
@@ -257,19 +282,9 @@ export function renderSkeletonCard(container, username = '') {
     el('div', 'skeleton-block skeleton-bar'),
   );
 
-  const footer = el('footer', 'terminal-statusline');
-  const statusLeft = el('div', 'statusline-meta');
-  const loadDot = el('span', 'status-dot is-loading');
-  loadDot.setAttribute('aria-hidden', 'true');
-  const sep = el('span', 'statusline-sep', '·');
-  sep.setAttribute('aria-hidden', 'true');
-  statusLeft.append(
-    loadDot,
-    el('span', 'statusline-tag', 'SYNCING'),
-    sep,
-    el('span', 'statusline-detail', `Fetching @${username || 'profile'} from api.github.com`),
-  );
-  footer.appendChild(statusLeft);
+  const footer = createNeofetchReportFooter([
+    { label: 'STATUS', value: `Fetching @${username || 'profile'} from api.github.com…` },
+  ]);
 
   card.append(body, langBlock, footer);
   container.appendChild(card);
@@ -338,7 +353,7 @@ export function renderProfileCard(
   container,
   profile,
   portrait,
-  { isLightTheme = false, animate = true, onRefresh } = {},
+  { isLightTheme = false, animate = true } = {},
 ) {
   container.replaceChildren();
 
@@ -384,9 +399,15 @@ export function renderProfileCard(
 
   const body = el('div', 'terminal-body');
 
-  // Left: ASCII art avatar sampled from GitHub avatar (or ASCII initials fallback)
+  // Left: Dynamic viewport-adaptive ASCII portrait sampled from GitHub avatar (or ASCII initials fallback)
   const asciiWrap = el('div', 'ascii-col');
   const asciiPre = el('pre', 'ascii-art');
+  const dims = getAdaptiveAsciiDimensions(
+    typeof window !== 'undefined' ? window.innerWidth : 1280,
+    { compact: false },
+  );
+  asciiPre.dataset.asciiCols = String(dims.cols);
+  asciiPre.dataset.asciiRows = String(dims.rows);
   asciiPre.setAttribute('role', 'img');
   asciiPre.setAttribute(
     'aria-label',
@@ -394,7 +415,11 @@ export function renderProfileCard(
       ? `ASCII art portrait of ${profile.name} (${profile.login})`
       : `ASCII monogram for ${profile.name} (${profile.login})`,
   );
-  asciiPre.textContent = renderAsciiLines(portrait, { isLightTheme }).join('\n');
+  asciiPre.textContent = renderAsciiLines(portrait, {
+    isLightTheme,
+    cols: dims.cols,
+    rows: dims.rows,
+  }).join('\n');
   asciiWrap.appendChild(asciiPre);
 
   // Right: Identity, exact 6 stats, vermillion score, top repo, and up to 3 featured badges
@@ -579,41 +604,23 @@ export function renderProfileCard(
     );
   }
 
-  // Static terminal statusline footer with data source & cache freshness
-  const footer = el('footer', 'terminal-statusline');
-  const statusLeft = el('div', 'statusline-meta');
-  const statusDot = el('span', 'status-dot is-ready');
-  statusDot.setAttribute('aria-hidden', 'true');
-  const sep = el('span', 'statusline-sep', '·');
-  sep.setAttribute('aria-hidden', 'true');
-  statusLeft.append(
-    statusDot,
-    el('span', 'statusline-tag', 'SNAPSHOT'),
-    sep,
-    el('span', 'statusline-detail', 'Public GitHub API'),
-  );
-
-  const freshness = el('div', 'terminal-freshness');
+  // Static Neofetch report footer (palette swatches + read-only report metadata; zero input cues)
   const fetchedTime = profile.meta?.fetchedAt || Date.now();
-  const timeText = el(
-    'span',
-    'freshness-text',
-    `Fetched ${formatRelativeTime(fetchedTime)}${profile.meta?.fromCache ? ' (cached)' : ''}`,
-  );
-  timeText.dataset.fetchedAt = String(fetchedTime);
-  timeText.dataset.fromCache = profile.meta?.fromCache ? 'true' : 'false';
-  timeText.title = `Fetched ${formatLocalDateTime(fetchedTime)}`;
-  freshness.appendChild(timeText);
+  const fromCache = Boolean(profile.meta?.fromCache);
+  const footer = createNeofetchReportFooter([
+    { label: 'SOURCE', value: 'api.github.com' },
+    {
+      label: 'SYNCED',
+      value: `${formatRelativeTime(fetchedTime)}${fromCache ? ' (cached)' : ''}`,
+      title: `Fetched ${formatLocalDateTime(fetchedTime)}`,
+      className: 'freshness-text',
+      dataset: {
+        fetchedAt: String(fetchedTime),
+        fromCache: fromCache ? 'true' : 'false',
+      },
+    },
+  ]);
 
-  if (typeof onRefresh === 'function') {
-    const miniRefresh = el('button', 'inline-refresh-btn', 'Refresh');
-    miniRefresh.type = 'button';
-    miniRefresh.setAttribute('aria-label', `Refresh GitHub data for ${profile.login}`);
-    miniRefresh.addEventListener('click', onRefresh);
-    freshness.appendChild(miniRefresh);
-  }
-
-  footer.append(statusLeft, freshness);
   card.append(body, langSection, footer);
   container.appendChild(card);
 }

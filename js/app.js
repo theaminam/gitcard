@@ -17,7 +17,11 @@ import {
   removeRecentSearch,
   saveTheme,
 } from './api.js';
-import { generateAsciiPortrait } from './ascii.js';
+import {
+  generateAsciiPortrait,
+  getAdaptiveAsciiDimensions,
+  renderAsciiLines,
+} from './ascii.js';
 import {
   renderBattleEmptyState,
   renderBattleLoading,
@@ -260,7 +264,6 @@ function applyTheme(theme, { persist = false } = {}) {
     renderProfileCard(dom.cardStage, state.profile, state.portrait, {
       isLightTheme,
       animate: false,
-      onRefresh: () => loadProfile(state.profile.login, { bypassCache: true }),
     });
   }
   if (state.battle.slotA && state.battle.slotB) {
@@ -362,7 +365,48 @@ function refreshFreshnessLabel() {
   const fetchedAt = Number(node.dataset.fetchedAt);
   if (!Number.isFinite(fetchedAt)) return;
   const isCached = node.dataset.fromCache === 'true';
-  node.textContent = `Fetched ${formatRelativeTime(fetchedAt)}${isCached ? ' (cached)' : ''}`;
+  node.textContent = `${formatRelativeTime(fetchedAt)}${isCached ? ' (cached)' : ''}`;
+}
+
+function updateResponsiveAsciiResolutions() {
+  const isLightTheme = state.theme === 'paper';
+
+  // Dynamically re-sample active Profile portrait if breakpoint changed
+  if (state.profile && state.portrait) {
+    const pre = dom.cardStage.querySelector('.ascii-art');
+    if (pre) {
+      const dims = getAdaptiveAsciiDimensions(window.innerWidth, { compact: false });
+      if (Number(pre.dataset.asciiCols) !== dims.cols) {
+        pre.dataset.asciiCols = String(dims.cols);
+        pre.dataset.asciiRows = String(dims.rows);
+        pre.textContent = renderAsciiLines(state.portrait, {
+          isLightTheme,
+          cols: dims.cols,
+          rows: dims.rows,
+        }).join('\n');
+      }
+    }
+  }
+
+  // Dynamically re-sample active Battle portraits if breakpoint changed
+  if (state.battle.slotA || state.battle.slotB) {
+    const pres = dom.battleStage.querySelectorAll('.ascii-art-compact');
+    const slots = [state.battle.slotA, state.battle.slotB].filter((s) => s?.ok && s.portrait);
+    if (pres.length === slots.length && pres.length > 0) {
+      const dims = getAdaptiveAsciiDimensions(window.innerWidth, { compact: true });
+      pres.forEach((pre, idx) => {
+        if (Number(pre.dataset.asciiCols) !== dims.cols) {
+          pre.dataset.asciiCols = String(dims.cols);
+          pre.dataset.asciiRows = String(dims.rows);
+          pre.textContent = renderAsciiLines(slots[idx].portrait, {
+            isLightTheme,
+            cols: dims.cols,
+            rows: dims.rows,
+          }).join('\n');
+        }
+      });
+    }
+  }
 }
 
 /* ---------- Recent Searches Chips ---------- */
@@ -632,7 +676,6 @@ async function loadProfile(username, { bypassCache = false, pushHistory = false 
     renderProfileCard(dom.cardStage, profile, portrait, {
       isLightTheme: state.theme === 'paper',
       animate: !hasWarmCache,
-      onRefresh: () => loadProfile(profile.login, { bypassCache: true }),
     });
 
     renderCardActions(dom.cardActions, {
@@ -1145,6 +1188,13 @@ function bindEvents() {
   // Browser Back / Forward navigation
   window.addEventListener('popstate', () => {
     applyInitialRouteFromUrl();
+  });
+
+  // Dynamically adapt ASCII portrait resolution when resizing across breakpoints
+  let resizeTimer = null;
+  window.addEventListener('resize', () => {
+    clearTimeout(resizeTimer);
+    resizeTimer = setTimeout(updateResponsiveAsciiResolutions, 90);
   });
 }
 
