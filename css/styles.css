@@ -1230,74 +1230,82 @@ input {
   font-variant-numeric: tabular-nums;
 }
 
-/* Static Neofetch Report Footer (inset dashed divider + palette swatches + read-only metadata) */
+/* Static Terminal Report Summary Footer (titled rule + aligned real-data telemetry; zero colored blocks) */
 
 .terminal-report-footer {
   display: flex;
   flex-direction: column;
-  align-items: flex-start;
   gap: var(--space-3);
   margin: 0 var(--space-4) var(--space-4);
-  padding-top: var(--space-3);
+  padding-top: var(--space-1);
   background: transparent;
-  border-top: 1px dashed var(--divider);
   font-family: var(--font-mono);
-  font-size: 0.72rem;
   color: var(--text-muted);
   cursor: default;
+}
+
+.report-rule {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
   user-select: none;
 }
 
-.neofetch-swatches {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
+.report-rule-ticks {
+  color: var(--border);
+  font-size: 0.72rem;
+  line-height: 1;
   flex-shrink: 0;
 }
 
-.nf-swatch {
-  width: 14px;
-  height: 10px;
-  border-radius: 2px;
-  border: 1px solid var(--divider);
-  display: inline-block;
+.report-rule-title {
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: var(--text-muted);
+  white-space: nowrap;
 }
 
-.nf-swatch-1 { background-color: var(--bar-bg); }
-.nf-swatch-2 { background-color: var(--border); }
-.nf-swatch-3 { background-color: var(--accent-graphic); }
-.nf-swatch-4 { background-color: var(--gold); }
-.nf-swatch-5 { background-color: var(--matcha); }
-.nf-swatch-6 { background-color: var(--label-color); }
-.nf-swatch-7 { background-color: var(--text-muted); }
-.nf-swatch-8 { background-color: var(--text-primary); }
+.report-rule-line {
+  flex: 1;
+  height: 1px;
+  background-color: var(--divider);
+}
 
-.report-meta {
+.report-summary-grid {
   margin: 0;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-2) var(--space-4);
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-3) var(--space-4);
 }
 
-.report-meta-item {
-  display: inline-flex;
-  align-items: baseline;
-  gap: 6px;
+.report-summary-grid.report-cols-3 {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.report-summary-item {
   min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
 }
 
-.report-meta-key {
+.report-summary-key {
   font-size: 0.68rem;
   font-weight: 700;
   letter-spacing: 0.06em;
   color: var(--label-color);
 }
 
-.report-meta-val {
+.report-summary-val {
   margin: 0;
-  color: var(--text-muted);
-  font-size: 0.74rem;
+  font-size: 0.78rem;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 /* Fast skippable line-by-line terminal reveal (< 0.75s total) */
@@ -2180,10 +2188,8 @@ input {
     font-size: 7.6px;
   }
 
-  .terminal-report-footer {
-    flex-direction: row;
-    align-items: center;
-    justify-content: space-between;
+  .report-summary-grid.report-cols-3 {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 
   .stat-grid {
@@ -2259,6 +2265,10 @@ input {
 
   .terminal-report-footer {
     margin: 0 var(--space-5) var(--space-4);
+  }
+
+  .report-summary-grid.report-cols-4 {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 
   .terminal-empty-body,
@@ -2444,7 +2454,7 @@ input {
 
   .terminal-report-footer {
     margin: 0 var(--space-6) var(--space-5);
-    padding-top: var(--space-4);
+    padding-top: var(--space-1);
   }
 
   .insights-section {

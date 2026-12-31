@@ -667,47 +667,54 @@ export function drawProfileCardToCanvas(canvas, profile, portrait, themeName = '
     ctx.fillText('No primary language data in owned non-fork repositories.', innerX, langY + 64);
   }
 
-  // 9. Static Neofetch report footer: iconic theme palette swatches + GitCard credit (y = 1222..1302)
-  ctx.save();
-  ctx.setLineDash([6, 6]);
+  // 9. Static terminal report sign-off: real profile digest + GitCard credit (y = 1216..1302)
+  const ruleY = 1222;
+  ctx.font = `700 13px ${MONO_FONT}`;
+  ctx.fillStyle = theme.muted;
+  const ruleTitle = '── REPORT SUMMARY';
+  ctx.fillText(ruleTitle, innerX, ruleY + 4);
+  const ruleTitleW = ctx.measureText(ruleTitle).width;
+
   ctx.strokeStyle = theme.divider;
   ctx.lineWidth = 1.5;
   ctx.beginPath();
-  ctx.moveTo(innerX, 1226);
-  ctx.lineTo(innerX + innerW, 1226);
+  ctx.moveTo(innerX + ruleTitleW + 12, ruleY);
+  ctx.lineTo(innerX + innerW, ruleY);
   ctx.stroke();
-  ctx.restore();
 
-  const footY = 1268;
-  // 8 flat Neofetch theme palette swatch blocks (unmistakably static report signature)
-  const paletteBlocks = [
-    theme.barBg,
-    theme.border,
-    theme.accentSolid,
-    theme.gold,
-    theme.matcha,
-    theme.label,
-    theme.muted,
-    theme.text,
-  ];
-  const swW = 20;
-  const swH = 14;
-  const swGap = 5;
-  for (let i = 0; i < paletteBlocks.length; i += 1) {
-    const sx = innerX + i * (swW + swGap);
-    fillRoundedRect(ctx, sx, footY - 13, swW, swH, 2, paletteBlocks[i], theme.divider, 1);
+  const footY = 1272;
+  // Meaningful real developer digest (tenure + original non-fork count + languages)
+  const nonFork = profile.stats?.nonForkRepoCount || 0;
+  const langCount = profile.languages?.totalLanguages || 0;
+  const digestParts = [];
+  if (profile.joinedYear) {
+    const yrs = profile.accountAgeYears || 0;
+    digestParts.push(yrs === 0 ? '<1 yr on GitHub' : `${yrs} ${yrs === 1 ? 'yr' : 'yrs'} on GitHub`);
   }
+  if (profile.meta?.reposCapped) {
+    digestParts.push('1,000+ sampled repos');
+  } else {
+    digestParts.push(`${formatCompactNumber(nonFork)} original ${nonFork === 1 ? 'repo' : 'repos'}`);
+  }
+  if (langCount > 0) {
+    digestParts.push(`${langCount} ${langCount === 1 ? 'language' : 'languages'}`);
+  }
+
+  ctx.font = `500 16.5px ${MONO_FONT}`;
+  ctx.fillStyle = theme.muted;
+  const digestStr = truncateLineToWidth(ctx, digestParts.join('  ·  '), 560);
+  ctx.fillText(digestStr, innerX, footY);
 
   // Right credit with mini brand mark
   ctx.font = `500 17px ${MONO_FONT}`;
   ctx.fillStyle = theme.muted;
   ctx.textAlign = 'right';
   const creditText = 'GitCard · Public GitHub Data';
-  ctx.fillText(creditText, innerX + innerW, footY - 1);
+  ctx.fillText(creditText, innerX + innerW, footY);
   const creditW = ctx.measureText(creditText).width;
   ctx.textAlign = 'left';
 
-  drawGitCardMark(ctx, innerX + innerW - creditW - 34, footY - 20, 24);
+  drawGitCardMark(ctx, innerX + innerW - creditW - 34, footY - 19, 24);
 }
 
 /**

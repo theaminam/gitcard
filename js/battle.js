@@ -5,7 +5,7 @@
  */
 
 import { getAdaptiveAsciiDimensions, renderAsciiLines } from './ascii.js';
-import { createIcon, createNeofetchReportFooter, createTerminalTopBar, el } from './card.js';
+import { createIcon, createTerminalReportFooter, createTerminalTopBar, el } from './card.js';
 import {
   formatCompactNumber,
   formatExactNumber,
@@ -47,9 +47,10 @@ export function renderBattleEmptyState(container) {
   }
   body.append(cmd, copy, list);
 
-  const footer = createNeofetchReportFooter([
-    { label: 'METRICS', value: '6 public stats' },
-    { label: 'ACCESS', value: 'No token needed' },
+  const footer = createTerminalReportFooter('COMPARISON SPEC', [
+    { label: 'METRICS', value: '6 public categories' },
+    { label: 'SCOPE', value: 'Owned non-fork repos' },
+    { label: 'SHARING', value: 'Direct ?battle= URL' },
   ]);
 
   card.append(body, footer);

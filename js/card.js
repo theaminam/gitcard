@@ -161,27 +161,45 @@ export function createTerminalTopBar(titleText, rightNode = null) {
   return bar;
 }
 
+const WEEKDAY_SHORT = Object.freeze({
+  Sunday: 'Sun',
+  Monday: 'Mon',
+  Tuesday: 'Tue',
+  Wednesday: 'Wed',
+  Thursday: 'Thu',
+  Friday: 'Fri',
+  Saturday: 'Sat',
+});
+
 /**
- * Build the iconic Neofetch static 8-block terminal color palette strip
- * paired with read-only key/value report metadata (zero input cues, zero underlines).
- * @param {Array<{ label: string, value: string, title?: string, className?: string, dataset?: Record<string, string> }>} metaEntries
+ * Build a clean, purely static terminal report summary footer:
+ * an inset titled hairline rule ("── REPORT SUMMARY ──────") followed by
+ * aligned read-only key/value metadata columns (zero colored blocks, zero input cues).
+ * @param {string} sectionLabel
+ * @param {Array<{ label: string, value: string, title?: string, className?: string, dataset?: Record<string, string> }>} entries
  */
-export function createNeofetchReportFooter(metaEntries = []) {
+export function createTerminalReportFooter(sectionLabel, entries = []) {
   const footer = el('footer', 'terminal-report-footer');
-  footer.setAttribute('aria-label', 'Terminal report metadata');
+  footer.setAttribute('aria-label', sectionLabel);
 
-  // Authentic Neofetch signature: 8 flat terminal palette swatches
-  const swatches = el('div', 'neofetch-swatches');
-  swatches.setAttribute('aria-hidden', 'true');
-  for (let i = 1; i <= 8; i += 1) {
-    swatches.appendChild(el('span', `nf-swatch nf-swatch-${i}`));
-  }
+  // Subtle terminal-style titled section rule (printed report separator, never an input bar)
+  const rule = el('div', 'report-rule');
+  rule.setAttribute('aria-hidden', 'true');
+  rule.append(
+    el('span', 'report-rule-ticks', '──'),
+    el('span', 'report-rule-title', sectionLabel),
+    el('span', 'report-rule-line'),
+  );
 
-  const metaList = el('dl', 'report-meta');
-  for (const entry of metaEntries) {
-    const item = el('div', 'report-meta-item');
-    item.appendChild(el('dt', 'report-meta-key', entry.label));
-    const dd = el('dd', `report-meta-val${entry.className ? ` ${entry.className}` : ''}`, entry.value);
+  const grid = el('dl', `report-summary-grid report-cols-${Math.min(4, Math.max(1, entries.length))}`);
+  for (const entry of entries) {
+    const item = el('div', 'report-summary-item');
+    item.appendChild(el('dt', 'report-summary-key', entry.label));
+    const dd = el(
+      'dd',
+      `report-summary-val${entry.className ? ` ${entry.className}` : ''}`,
+      entry.value,
+    );
     if (entry.title) dd.title = entry.title;
     if (entry.dataset) {
       for (const [k, v] of Object.entries(entry.dataset)) {
@@ -189,11 +207,79 @@ export function createNeofetchReportFooter(metaEntries = []) {
       }
     }
     item.appendChild(dd);
-    metaList.appendChild(item);
+    grid.appendChild(item);
   }
 
-  footer.append(swatches, metaList);
+  footer.append(rule, grid);
   return footer;
+}
+
+/**
+ * Format meaningful, non-redundant real profile summary items for the terminal report footer.
+ * @param {object} profile
+ */
+function buildProfileSummaryEntries(profile) {
+  const tenureVal = profile.joinedYear
+    ? profile.accountAgeYears === 0
+      ? '<1 yr on GitHub'
+      : `${profile.accountAgeYears} ${profile.accountAgeYears === 1 ? 'yr' : 'yrs'} on GitHub`
+    : 'Public profile';
+  const tenureTitle = profile.joinedYear
+    ? `GitHub member since ${profile.joinedYear}`
+    : 'GitHub public account';
+
+  const nonFork = profile.stats.nonForkRepoCount || 0;
+  const langCount = profile.languages.totalLanguages || 0;
+  const langWord = langCount === 1 ? 'lang' : 'langs';
+  let originalVal;
+  if (profile.meta?.reposCapped) {
+    originalVal = langCount > 0 ? `1,000+ · ${langCount} ${langWord}` : '1,000+ sampled';
+  } else if (nonFork === 0) {
+    originalVal = '0 non-fork repos';
+  } else if (langCount === 0) {
+    originalVal = `${formatCompactNumber(nonFork)} non-fork`;
+  } else {
+    originalVal = `${formatCompactNumber(nonFork)} repos · ${langCount} ${langWord}`;
+  }
+  const originalTitle = profile.meta?.reposCapped
+    ? `First 1,000 owned public repositories sampled across ${langCount} primary languages`
+    : `${formatExactNumber(nonFork)} owned non-fork ${nonFork === 1 ? 'repository' : 'repositories'} across ${langCount} primary ${langCount === 1 ? 'language' : 'languages'}`;
+
+  let thirdEntry;
+  if (profile.activity?.hasEnoughData && profile.activity.period) {
+    const shortDay = WEEKDAY_SHORT[profile.activity.weekday] || profile.activity.weekday || '';
+    thirdEntry = {
+      label: 'RHYTHM',
+      value: shortDay ? `${profile.activity.period} · ${shortDay}` : profile.activity.period,
+      title: `Most active: ${profile.activity.period} on ${profile.activity.weekday} (based on ${profile.activity.eventCount} recent public events)`,
+    };
+  } else {
+    const earned = profile.badges?.all?.length || 0;
+    thirdEntry = {
+      label: 'MILESTONES',
+      value: earned > 0 ? `${earned} of 6 earned` : 'None unlocked yet',
+      title: `${earned} of 6 deterministic GitCard achievement badges earned from public stats`,
+    };
+  }
+
+  const fetchedTime = profile.meta?.fetchedAt || Date.now();
+  const fromCache = Boolean(profile.meta?.fromCache);
+
+  return [
+    { label: 'TENURE', value: tenureVal, title: tenureTitle },
+    { label: 'ORIGINAL', value: originalVal, title: originalTitle },
+    thirdEntry,
+    {
+      label: 'SYNCED',
+      value: `${formatRelativeTime(fetchedTime)}${fromCache ? ' (cached)' : ''}`,
+      title: `Fetched ${formatLocalDateTime(fetchedTime)} via public GitHub REST API`,
+      className: 'freshness-text',
+      dataset: {
+        fetchedAt: String(fetchedTime),
+        fromCache: fromCache ? 'true' : 'false',
+      },
+    },
+  ];
 }
 
 /**
@@ -234,9 +320,10 @@ export function renderEmptyState(container) {
 
   body.append(cmdLine, intro, list);
 
-  const footer = createNeofetchReportFooter([
-    { label: 'DATA', value: 'Public GitHub REST' },
-    { label: 'ACCESS', value: 'No token needed' },
+  const footer = createTerminalReportFooter('SYSTEM SPEC', [
+    { label: 'SOURCE', value: 'Public GitHub REST' },
+    { label: 'PRIVACY', value: 'No tokens · No tracking' },
+    { label: 'EXPORT', value: '1080×1350 PNG' },
   ]);
 
   card.append(body, footer);
@@ -282,8 +369,10 @@ export function renderSkeletonCard(container, username = '') {
     el('div', 'skeleton-block skeleton-bar'),
   );
 
-  const footer = createNeofetchReportFooter([
-    { label: 'STATUS', value: `Fetching @${username || 'profile'} from api.github.com…` },
+  const footer = createTerminalReportFooter('FETCHING REPORT', [
+    { label: 'TARGET', value: `@${username || 'profile'}` },
+    { label: 'ENDPOINT', value: 'api.github.com' },
+    { label: 'STATUS', value: 'Loading public data…' },
   ]);
 
   card.append(body, langBlock, footer);
@@ -604,22 +693,8 @@ export function renderProfileCard(
     );
   }
 
-  // Static Neofetch report footer (palette swatches + read-only report metadata; zero input cues)
-  const fetchedTime = profile.meta?.fetchedAt || Date.now();
-  const fromCache = Boolean(profile.meta?.fromCache);
-  const footer = createNeofetchReportFooter([
-    { label: 'SOURCE', value: 'api.github.com' },
-    {
-      label: 'SYNCED',
-      value: `${formatRelativeTime(fetchedTime)}${fromCache ? ' (cached)' : ''}`,
-      title: `Fetched ${formatLocalDateTime(fetchedTime)}`,
-      className: 'freshness-text',
-      dataset: {
-        fetchedAt: String(fetchedTime),
-        fromCache: fromCache ? 'true' : 'false',
-      },
-    },
-  ]);
+  // Static terminal report summary footer (meaningful real profile telemetry; zero color blocks or input cues)
+  const footer = createTerminalReportFooter('REPORT SUMMARY', buildProfileSummaryEntries(profile));
 
   card.append(body, langSection, footer);
   container.appendChild(card);
