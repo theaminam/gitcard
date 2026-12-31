@@ -13,6 +13,7 @@ import {
   fetchGitHubProfile,
   getRecentSearches,
   getSavedTheme,
+  readCachedProfile,
   removeRecentSearch,
   saveTheme,
 } from './api.js';
@@ -23,6 +24,7 @@ import {
   renderBattleOutcome,
 } from './battle.js';
 import {
+  createIcon,
   renderCardActions,
   renderEmptyState,
   renderErrorCard,
@@ -35,6 +37,7 @@ import { compareProfiles } from './stats.js';
 import {
   buildShareUrl,
   formatLocalTime,
+  formatRelativeTime,
   parseQueryState,
   parseUsernameInput,
 } from './utils.js';
@@ -290,6 +293,49 @@ function syncUrl(urlState, { push = false } = {}) {
   }
 }
 
+function flashButtonCopied(buttonId, label = 'Copied!') {
+  const btn = document.getElementById(buttonId);
+  if (!btn) return;
+  if (btn.dataset.copiedTimer) {
+    clearTimeout(Number(btn.dataset.copiedTimer));
+  }
+  const originalNodes = btn._originalNodes || Array.from(btn.childNodes).map((n) => n.cloneNode(true));
+  btn._originalNodes = originalNodes;
+
+  btn.replaceChildren(createIcon('check'), Object.assign(document.createElement('span'), { textContent: label }));
+  btn.classList.add('is-copied');
+
+  const timer = setTimeout(() => {
+    btn.classList.remove('is-copied');
+    btn.replaceChildren(...originalNodes.map((n) => n.cloneNode(true)));
+    delete btn.dataset.copiedTimer;
+  }, 1800);
+  btn.dataset.copiedTimer = String(timer);
+}
+
+function updateActiveChips(activeLogin = null) {
+  const target = activeLogin ? activeLogin.toLowerCase() : null;
+  for (const chip of dom.exampleChips.querySelectorAll('[data-example-user]')) {
+    const match = Boolean(target && chip.dataset.exampleUser.toLowerCase() === target);
+    chip.classList.toggle('is-current', match);
+    chip.setAttribute('aria-pressed', match ? 'true' : 'false');
+  }
+  for (const chipWrap of dom.recentChips.querySelectorAll('.recent-chip')) {
+    const selectBtn = chipWrap.querySelector('.recent-chip-select');
+    const match = Boolean(target && selectBtn && selectBtn.textContent.toLowerCase() === target);
+    chipWrap.classList.toggle('is-current', match);
+  }
+}
+
+function refreshFreshnessLabel() {
+  const node = dom.cardStage.querySelector('.freshness-text[data-fetched-at]');
+  if (!node) return;
+  const fetchedAt = Number(node.dataset.fetchedAt);
+  if (!Number.isFinite(fetchedAt)) return;
+  const isCached = node.dataset.fromCache === 'true';
+  node.textContent = `Fetched ${formatRelativeTime(fetchedAt)}${isCached ? ' (cached)' : ''}`;
+}
+
 /* ---------- Recent Searches Chips ---------- */
 
 function renderRecentChips() {
@@ -329,6 +375,8 @@ function renderRecentChips() {
     chipWrap.append(selectBtn, removeBtn);
     dom.recentChips.appendChild(chipWrap);
   }
+
+  updateActiveChips(state.profile?.login || null);
 }
 
 /* ---------- Clipboard & Share Utilities ---------- */
@@ -418,6 +466,7 @@ async function handleCopyProfileLink() {
   const url = buildShareUrl(window.location.href, { mode: 'profile', user: targetProfile.login });
   try {
     await copyTextWithFallback(url);
+    flashButtonCopied('action-copy-link');
     showActionFeedback('Shareable profile link copied to clipboard.');
   } catch {
     showActionFeedback(`Could not copy automatically. Share URL: ${url}`, { isError: true });
@@ -437,6 +486,7 @@ async function handleCopyProfileImage() {
   try {
     const blob = await exportProfileCardBlob(targetProfile, targetPortrait, targetTheme);
     await navigator.clipboard.write([new window.ClipboardItem({ 'image/png': blob })]);
+    flashButtonCopied('action-copy-image', 'Image copied!');
     showActionFeedback('Card PNG image copied to clipboard.');
   } catch (err) {
     showActionFeedback(
@@ -506,13 +556,20 @@ async function loadProfile(username, { bypassCache = false, pushHistory = false 
   state.profileInFlightUser = normalized;
   state.profileInFlightBypass = Boolean(bypassCache);
 
+  const hasWarmCache = !bypassCache && Boolean(readCachedProfile(username));
+
   clearActionFeedback();
   dom.generateBtn.setAttribute('aria-busy', 'true');
-  dom.cardActions.hidden = true;
-  dom.insightsSection.hidden = true;
   dom.heroArg.textContent = username;
-  renderSkeletonCard(dom.cardStage, username);
-  announce(`Loading GitHub profile for ${username}`);
+
+  // Avoid skeleton flicker and vertical page jump when serving instantly from warm local cache
+  if (!hasWarmCache) {
+    dom.generateBtn.textContent = 'Loading…';
+    dom.cardActions.hidden = true;
+    dom.insightsSection.hidden = true;
+    renderSkeletonCard(dom.cardStage, username);
+    announce(`Loading GitHub profile for ${username}`);
+  }
 
   try {
     const profile = await fetchGitHubProfile(username, {
@@ -536,11 +593,12 @@ async function loadProfile(username, { bypassCache = false, pushHistory = false 
 
     addRecentSearch(profile.login);
     renderRecentChips();
+    updateActiveChips(profile.login);
     syncUrl({ mode: 'profile', user: profile.login }, { push: pushHistory });
 
     renderProfileCard(dom.cardStage, profile, portrait, {
       isLightTheme: state.theme === 'paper',
-      animate: true,
+      animate: !hasWarmCache,
       onRefresh: () => loadProfile(profile.login, { bypassCache: true }),
     });
 
@@ -564,13 +622,28 @@ async function loadProfile(username, { bypassCache = false, pushHistory = false 
     state.profile = null;
     state.portrait = null;
     state.profileInFlightUser = null;
+    updateActiveChips(null);
     dom.cardActions.hidden = true;
     dom.insightsSection.hidden = true;
 
     const info = describeApiError(err, username);
+    const isNotFound = err instanceof GitHubApiError && err.code === 'NOT_FOUND';
     renderErrorCard(dom.cardStage, {
       ...info,
-      onRetry: () => loadProfile(username, { bypassCache }),
+      onEditUsername: isNotFound
+        ? () => {
+            dom.usernameInput.focus();
+            dom.usernameInput.select();
+          }
+        : undefined,
+      onRetry: isNotFound ? undefined : () => loadProfile(username, { bypassCache }),
+      onSelectExample: isNotFound
+        ? (sample) => {
+            dom.usernameInput.value = sample;
+            clearProfileError();
+            loadProfile(sample, { pushHistory: true });
+          }
+        : undefined,
     });
     announce(`${info.title}. ${info.message}`);
   } finally {
@@ -578,6 +651,7 @@ async function loadProfile(username, { bypassCache = false, pushHistory = false 
       state.profileInFlightUser = null;
       state.profileInFlightBypass = false;
       dom.generateBtn.removeAttribute('aria-busy');
+      dom.generateBtn.textContent = 'Generate card';
     }
   }
 }
@@ -624,6 +698,7 @@ async function handleCopyBattleLink() {
   });
   try {
     await copyTextWithFallback(url);
+    flashButtonCopied('battle-copy-link');
     showBattleFeedback('Shareable battle link copied to clipboard.');
   } catch {
     showBattleFeedback(`Could not copy automatically. Share URL: ${url}`, { isError: true });
@@ -711,6 +786,7 @@ async function startBattle(userA, userB, { bypassCache = false, pushHistory = fa
   state.battle.inFlightKey = key;
 
   dom.battleBtn.disabled = true;
+  dom.battleBtn.textContent = 'Battling…';
   renderBattleLoading(dom.battleStage, userA, userB);
   announce(`Starting battle between ${userA} and ${userB}`);
 
@@ -759,6 +835,7 @@ async function startBattle(userA, userB, { bypassCache = false, pushHistory = fa
     if (seq === state.battle.seq) {
       state.battle.inFlightKey = null;
       dom.battleBtn.disabled = false;
+      dom.battleBtn.textContent = 'Start battle';
     }
   }
 }
@@ -773,8 +850,14 @@ function bindEvents() {
     clearProfileError();
     clearActionFeedback();
     if (state.profileController) state.profileController.abort();
+    state.profileSeq += 1;
+    state.profileInFlightUser = null;
+    state.profileInFlightBypass = false;
+    dom.generateBtn.removeAttribute('aria-busy');
+    dom.generateBtn.textContent = 'Generate card';
     state.profile = null;
     state.portrait = null;
+    updateActiveChips(null);
     dom.usernameInput.value = '';
     dom.heroArg.textContent = 'username';
     dom.cardActions.hidden = true;
@@ -999,6 +1082,7 @@ function applyInitialRouteFromUrl() {
     state.profileSeq += 1;
     state.profile = null;
     state.portrait = null;
+    updateActiveChips(null);
     clearProfileError();
     clearActionFeedback();
     dom.usernameInput.value = '';
@@ -1016,6 +1100,7 @@ function init() {
   renderBattleEmptyState(dom.battleStage);
   bindEvents();
   applyInitialRouteFromUrl();
+  setInterval(refreshFreshnessLabel, 30_000);
 }
 
 init();

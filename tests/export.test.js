@@ -43,11 +43,13 @@ describe('PNG export constants and text layout helpers', () => {
     }
     assert.ok(lines[2].endsWith('…'));
 
-    // Single unbroken 39-char word must not exceed maxWidth
+    // Single unbroken 39-char word wraps cleanly across 2 lines without premature ellipsis on line 1
     const unbroken = wrapLinesToWidth(mockCtx, 'a'.repeat(39), 150, 2);
-    assert.equal(unbroken.length, 1);
+    assert.equal(unbroken.length, 2);
+    assert.equal(unbroken[0].endsWith('…'), false);
     assert.ok(mockCtx.measureText(unbroken[0]).width <= 150);
-    assert.ok(unbroken[0].endsWith('…'));
+    assert.ok(mockCtx.measureText(unbroken[1]).width <= 150);
+    assert.ok(unbroken[1].endsWith('…'));
 
     assert.deepEqual(wrapLinesToWidth(mockCtx, null, 200, 3), []);
   });

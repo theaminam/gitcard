@@ -331,6 +331,8 @@ export function renderBattleOutcome(
       tdA.appendChild(valSpanA);
       if (row.winner === 'a') {
         tdA.appendChild(el('span', 'row-win-marker', '▲ Win'));
+      } else if (row.winner === 'tie') {
+        tdA.appendChild(el('span', 'row-tie-marker', 'Tie'));
       }
 
       const tdB = el('td', `val-cell${row.winner === 'b' ? ' is-cell-winner' : ''}`);
@@ -339,6 +341,8 @@ export function renderBattleOutcome(
       tdB.appendChild(valSpanB);
       if (row.winner === 'b') {
         tdB.appendChild(el('span', 'row-win-marker', '▲ Win'));
+      } else if (row.winner === 'tie') {
+        tdB.appendChild(el('span', 'row-tie-marker', 'Tie'));
       }
 
       const tdEdge = el('td', 'edge-cell');

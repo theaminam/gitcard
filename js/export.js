@@ -133,6 +133,20 @@ export function truncateLineToWidth(ctx, text, maxWidth) {
   return low > 0 ? clean.slice(0, low).trimEnd() + ellipsis : ellipsis;
 }
 
+function sliceWordPrefixToWidth(ctx, word, maxWidth) {
+  let low = 1;
+  let high = word.length;
+  while (low < high) {
+    const mid = Math.ceil((low + high) / 2);
+    if (ctx.measureText(word.slice(0, mid)).width <= maxWidth) {
+      low = mid;
+    } else {
+      high = mid - 1;
+    }
+  }
+  return [word.slice(0, low), word.slice(low)];
+}
+
 /**
  * Wrap text into at most maxLines lines within maxWidth, truncating the final line with an ellipsis.
  */
@@ -161,15 +175,17 @@ export function wrapLinesToWidth(ctx, text, maxWidth, maxLines) {
 
     if (current) {
       lines.push(current);
-      // If a single word itself exceeds maxWidth, slice it cleanly
-      if (ctx.measureText(word).width > maxWidth) {
-        current = truncateLineToWidth(ctx, word, maxWidth);
-      } else {
-        current = word;
-      }
-    } else {
-      lines.push(truncateLineToWidth(ctx, word, maxWidth));
       current = '';
+      // Re-process this word on the next line
+      i -= 1;
+    } else {
+      // Single unbroken word wider than maxWidth: wrap cleanly onto next line without premature ellipsis
+      const [head, tail] = sliceWordPrefixToWidth(ctx, word, maxWidth);
+      lines.push(head);
+      if (tail) {
+        words[i] = tail;
+        i -= 1;
+      }
     }
   }
 

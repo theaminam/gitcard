@@ -476,7 +476,17 @@ input {
   font-weight: 600;
   cursor: pointer;
   white-space: nowrap;
-  transition: background-color var(--transition-fast), border-color var(--transition-fast), color var(--transition-fast);
+  transition: background-color var(--transition-fast), border-color var(--transition-fast), color var(--transition-fast), transform 80ms ease;
+}
+
+.btn:active:not(:disabled) {
+  transform: translateY(1px);
+}
+
+.btn.is-copied {
+  border-color: var(--win-border);
+  background-color: var(--win-bg);
+  color: var(--win-text);
 }
 
 .btn:disabled {
@@ -539,6 +549,7 @@ input {
   flex-wrap: wrap;
   gap: var(--space-2);
   align-items: center;
+  justify-content: center;
 }
 
 .chip {
@@ -551,10 +562,16 @@ input {
   font-family: var(--font-mono);
   font-size: 0.8125rem;
   cursor: pointer;
-  transition: border-color var(--transition-fast), background-color var(--transition-fast);
+  transition: border-color var(--transition-fast), background-color var(--transition-fast), color var(--transition-fast);
 }
 
 .chip:hover {
+  border-color: var(--label-color);
+  background-color: var(--surface-alt);
+}
+
+.chip.is-current,
+.recent-chip.is-current {
   border-color: var(--label-color);
   background-color: var(--surface-alt);
 }
@@ -861,6 +878,7 @@ input {
   font-family: var(--font-mono);
   font-size: 1.15rem;
   font-weight: 700;
+  font-variant-numeric: tabular-nums;
   color: var(--text-primary);
 }
 
@@ -891,6 +909,7 @@ input {
   font-family: var(--font-mono);
   font-size: 1.55rem;
   font-weight: 700;
+  font-variant-numeric: tabular-nums;
   color: var(--accent-text);
   line-height: 1;
 }
@@ -1216,6 +1235,13 @@ input {
   font-size: 0.9rem;
 }
 
+.error-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+}
+
 /* Skeleton Loader */
 
 .skeleton-block {
@@ -1230,8 +1256,8 @@ input {
 }
 
 .skeleton-ascii {
-  width: 248px;
-  height: 248px;
+  width: 224px;
+  height: 234px;
 }
 
 .skeleton-ascii-sm {
@@ -1670,6 +1696,7 @@ input {
   font-family: var(--font-mono);
   font-size: 1.55rem;
   font-weight: 700;
+  font-variant-numeric: tabular-nums;
   color: var(--text-primary);
   line-height: 1;
 }
@@ -1728,6 +1755,7 @@ input {
   border-collapse: collapse;
   font-family: var(--font-mono);
   font-size: 0.875rem;
+  font-variant-numeric: tabular-nums;
   min-width: 520px;
 }
 
@@ -1781,6 +1809,17 @@ input {
   color: var(--win-text);
   font-size: 0.72rem;
   font-weight: 700;
+}
+
+.row-tie-marker {
+  display: none;
+  margin-left: var(--space-2);
+  padding: 2px 6px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--divider);
+  color: var(--text-muted);
+  font-size: 0.72rem;
+  font-weight: 600;
 }
 
 .edge-badge {
@@ -1900,13 +1939,15 @@ input {
 @media (max-width: 540px) {
   .header-inner {
     justify-content: center;
+    gap: var(--space-2) var(--space-3);
   }
 
   .search-row {
     flex-direction: column;
   }
 
-  .search-row .btn-primary {
+  .search-row .btn-primary,
+  .battle-submit-row .btn-primary {
     width: 100%;
   }
 
@@ -1920,7 +1961,39 @@ input {
 
   .battle-card-top {
     flex-direction: column;
-    align-items: flex-start;
+    align-items: center;
+    text-align: center;
+  }
+
+  .battle-card-id {
+    width: 100%;
+  }
+
+  .battle-table {
+    min-width: 0;
+    font-size: 0.78rem;
+  }
+
+  .battle-table th,
+  .battle-table td {
+    padding: var(--space-2) var(--space-3);
+  }
+
+  .battle-table .col-result,
+  .battle-table .edge-cell {
+    display: none;
+  }
+
+  .val-cell {
+    white-space: normal;
+  }
+
+  .row-win-marker,
+  .row-tie-marker {
+    display: block;
+    margin-left: 0;
+    margin-top: 4px;
+    width: fit-content;
   }
 
   .ascii-art {

@@ -10,6 +10,7 @@ import {
   formatExactNumber,
   formatLocalDateTime,
   formatRelativeTime,
+  getLanguageColor,
   sanitizeHttpsUrl,
   truncateText,
 } from './utils.js';
@@ -18,7 +19,7 @@ const SVG_NS = 'http://www.w3.org/2000/svg';
 
 /**
  * Build crisp inline SVG icons with uniform 1.75px stroke weight (never emojis).
- * @param {'download'|'link'|'image'|'share'|'refresh'|'external'|'star'|'fork'|'award'|'clock'|'alert'|'check'|'trophy'} name
+ * @param {'download'|'link'|'image'|'share'|'refresh'|'external'|'star'|'fork'|'award'|'clock'|'alert'|'check'|'trophy'|'chart'|'edit'} name
  * @returns {SVGSVGElement}
  */
 export function createIcon(name) {
@@ -104,6 +105,15 @@ export function createIcon(name) {
       addPath('M14 5h2.5v1.8A2.5 2.5 0 0 1 14 9.3');
       addPath('M10 11.7v4.3');
       addPath('M6.8 16.5h6.4');
+      break;
+    case 'chart':
+      addPath('M4 16.5h12');
+      addPath('M6.5 16.5V11');
+      addPath('M10 16.5V6.5');
+      addPath('M13.5 16.5V9');
+      break;
+    case 'edit':
+      addPath('M13.8 3.7l2.5 2.5L7 15.5H4.5V13l9.3-9.3z');
       break;
     default:
       addPath('M10 10h.01');
@@ -210,7 +220,8 @@ export function renderSkeletonCard(container, username = '') {
 
   const body = el('div', 'terminal-body');
 
-  const asciiCol = el('div', 'skeleton-block skeleton-ascii');
+  const asciiCol = el('div', 'ascii-col');
+  asciiCol.appendChild(el('div', 'skeleton-block skeleton-ascii'));
   const infoCol = el('div', 'terminal-info');
 
   infoCol.append(
@@ -248,9 +259,12 @@ export function renderSkeletonCard(container, username = '') {
 }
 
 /**
- * Render a clear, helpful error terminal state with a retry action and zero fake stats.
+ * Render a clear, helpful error terminal state with contextual recovery actions and zero fake stats.
  */
-export function renderErrorCard(container, { title, message, hint, onRetry }) {
+export function renderErrorCard(
+  container,
+  { title, message, hint, onRetry, onEditUsername, onSelectExample },
+) {
   container.replaceChildren();
 
   const card = el('article', 'terminal-card terminal-error');
@@ -268,12 +282,32 @@ export function renderErrorCard(container, { title, message, hint, onRetry }) {
     body.appendChild(el('p', 'error-hint', hint));
   }
 
+  const actionsRow = el('div', 'error-actions');
+  if (typeof onEditUsername === 'function') {
+    const editBtn = el('button', 'btn btn-primary btn-sm');
+    editBtn.type = 'button';
+    editBtn.append(createIcon('edit'), el('span', '', 'Edit username'));
+    editBtn.addEventListener('click', onEditUsername);
+    actionsRow.appendChild(editBtn);
+  }
   if (typeof onRetry === 'function') {
     const retryBtn = el('button', 'btn btn-secondary btn-sm');
     retryBtn.type = 'button';
     retryBtn.append(createIcon('refresh'), el('span', '', 'Try again'));
     retryBtn.addEventListener('click', onRetry);
-    body.appendChild(retryBtn);
+    actionsRow.appendChild(retryBtn);
+  }
+  if (typeof onSelectExample === 'function') {
+    for (const sample of ['octocat', 'torvalds']) {
+      const exBtn = el('button', 'chip');
+      exBtn.type = 'button';
+      exBtn.textContent = `Try @${sample}`;
+      exBtn.addEventListener('click', () => onSelectExample(sample));
+      actionsRow.appendChild(exBtn);
+    }
+  }
+  if (actionsRow.childElementCount > 0) {
+    body.appendChild(actionsRow);
   }
 
   card.appendChild(body);
@@ -429,6 +463,10 @@ export function renderProfileCard(
   );
   const scoreJump = el('a', 'score-explain-link', 'How it works');
   scoreJump.href = '#score-formula-details';
+  scoreJump.addEventListener('click', () => {
+    const details = document.querySelector('#score-formula-details .formula-details');
+    if (details) details.open = true;
+  });
   scoreRow.append(scoreLeft, scoreJump);
   infoCol.appendChild(scoreRow);
 
@@ -540,6 +578,8 @@ export function renderProfileCard(
     'freshness-text',
     `Fetched ${formatRelativeTime(fetchedTime)}${profile.meta?.fromCache ? ' (cached)' : ''}`,
   );
+  timeText.dataset.fetchedAt = String(fetchedTime);
+  timeText.dataset.fromCache = profile.meta?.fromCache ? 'true' : 'false';
   timeText.title = `Fetched ${formatLocalDateTime(fetchedTime)}`;
   freshness.appendChild(timeText);
 
@@ -634,7 +674,9 @@ export function renderInsightsSection(container, profile) {
   /* --- 1. Score breakdown + How the score works --- */
   const scoreCard = el('article', 'insight-panel');
   scoreCard.id = 'score-formula-details';
-  scoreCard.appendChild(el('h3', 'insight-title', 'Score breakdown'));
+  const scoreHead = el('div', 'insight-head-row');
+  scoreHead.append(createIcon('chart'), el('h3', 'insight-title', 'Score breakdown'));
+  scoreCard.appendChild(scoreHead);
 
   const scoreLead = el(
     'p',
@@ -745,7 +787,12 @@ export function renderInsightsSection(container, profile) {
 
     repoStats.append(s1, s2);
     if (profile.topRepo.language) {
-      repoStats.appendChild(el('span', 'repo-metric', profile.topRepo.language));
+      const langMetric = el('span', 'repo-metric');
+      const sw = el('span', 'lang-swatch');
+      sw.style.backgroundColor = getLanguageColor(profile.topRepo.language);
+      sw.setAttribute('aria-hidden', 'true');
+      langMetric.append(sw, el('span', '', profile.topRepo.language));
+      repoStats.appendChild(langMetric);
     }
     repoCard.appendChild(repoStats);
     repoCard.appendChild(
